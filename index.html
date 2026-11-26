@@ -19,10 +19,10 @@
     <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col bg-white shadow-lg">
         
         <!-- 頂部標題列 -->
-        <header class="bg-rose-600 text-white p-3.5 sticky top-0 z-50 shadow-md text-center">
-            <h1 class="text-lg font-bold">義大利 10 天旅行分帳</h1>
-            <p class="text-xs text-rose-100 mt-0.5">2026.12.23 - 2027.01.03 | 4人同行・多人雲端同步</p>
-            <p v-if="syncStatusText" class="text-[11px] text-rose-50 mt-1 bg-rose-700/80 rounded-full py-0.5 px-2.5 inline-block">
+        <header class="bg-rose-600 text-white p-3.5 sticky top-0 z-50 shadow-md">
+            <h1 class="text-lg font-bold text-center">義大利 10 天旅行分帳</h1>
+            <p class="text-xs text-rose-100 text-center mt-0.5">2026.12.23 - 2027.01.03 | 4人同行・多人雲端同步</p>
+            <p v-if="syncStatusText" class="text-[11px] text-rose-50 text-center mt-1 bg-rose-700/80 rounded-full py-0.5 px-2.5 inline-block mx-auto">
                 {{ syncStatusText }}
             </p>
         </header>
@@ -221,7 +221,7 @@
 
         const STORAGE_KEY = 'italy_trip_app_state_v1';
         const LAST_BACKUP_KEY = 'italy_trip_last_backup_v1';
-        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyNgPc952NwqpazKlxcok91TYvtCpWE0Ib2gwAnRQvLeAS6idCymu6ZZ8hXflzY4-O6yA/exec';
+        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
         const REALTIME_DEBOUNCE_MS = 1200;
         const POLL_INTERVAL_MS = 15000;
 
@@ -249,4 +249,483 @@
                         '午餐': '例如：餐廳名稱或餐點',
                         '晚餐': '例如：晚餐餐廳預訂',
                         '其他餐食購買': '例如：超市購物、零食水',
-                        '門票': '例如：景點門票
+                        '門票': '例如：景點門票費用',
+                        '玩樂': '例如：導覽、體驗活動',
+                        '住宿': '例如：飯店尾款或住宿費',
+                        '其他': '例如：紀念品、雜支'
+                    };
+                    return hints[cat] || '請輸入詳細消費內容...';
+                };
+
+                const fundConfig = ref({
+                    initialTotal: 1000
+                });
+
+                const rates = ref({
+                    EUR: 1,
+                    TWD: 35.0,
+                    USD: 1.08
+                });
+
+                const expenses = ref([]);
+                const isSyncingAction = ref(false);
+                const syncStatusText = ref('');
+
+                const newExpense = ref({
+                    date: '12/23',
+                    category: '晚餐',
+                    title: '',
+                    amount: '',
+                    currency: 'EUR',
+                    payer: '公基金'
+                });
+
+                let isHydrating = false;
+                let backupTimer = null;
+                let pollTimer = null;
+
+                const generateId = () => `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+                const normalizeExpenses = (list) => {
+                    if (!Array.isArray(list)) return [];
+                    return list.map(item => ({
+                        id: item.id || generateId(),
+                        date: item.date || '12/23',
+                        category: item.category || '其他',
+                        title: item.title || '',
+                        amount: Number(item.amount || 0),
+                        currency: item.currency || 'EUR',
+                        payer: item.payer || '公基金'
+                    }));
+                };
+
+                const buildPayload = () => ({
+                    deviceId: 'italy_trip_multi_user_web',
+                    data: {
+                        fundConfig: fundConfig.value,
+                        fundTotalTWD: Number(fundConfig.value.initialTotal || 0) * Number(rates.value.TWD || 35),
+                        rates: rates.value,
+                        expenses: expenses.value
+                    }
+                });
+
+                const saveLocalState = () => {
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                            fundConfig: fundConfig.value,
+                            rates: rates.value,
+                            expenses: expenses.value
+                        }));
+                    } catch (e) {
+                        console.error('儲存本地資料失敗:', e);
+                    }
+                };
+
+                const loadLocalState = () => {
+                    try {
+                        const raw = localStorage.getItem(STORAGE_KEY);
+                        if (!raw) return;
+                        const parsed = JSON.parse(raw);
+                        if (parsed.fundConfig) fundConfig.value = { ...fundConfig.value, ...parsed.fundConfig };
+                        if (parsed.rates) rates.value = { ...rates.value, ...parsed.rates };
+                        if (Array.isArray(parsed.expenses)) expenses.value = normalizeExpenses(parsed.expenses);
+                    } catch (e) {
+                        console.error('讀取本地資料失敗:', e);
+                    }
+                };
+
+                // JSONP GET 輔助函式：繞過部分手機瀏覽器 fetch 跨網域/重導向限制
+                const requestViaJsonp = (url, timeoutMs = 9000) => {
+                    return new Promise((resolve, reject) => {
+                        const cbName = `gas_jsonp_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+                        const script = document.createElement('script');
+                        let settled = false;
+
+                        const cleanup = () => {
+                            if (script.parentNode) script.parentNode.removeChild(script);
+                            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                        };
+
+                        const timer = setTimeout(() => {
+                            if (!settled) {
+                                settled = true;
+                                cleanup();
+                                reject(new Error('JSONP 連線逾時'));
+                            }
+                        }, timeoutMs);
+
+                        window[cbName] = (payload) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                cleanup();
+                                resolve(payload);
+                            }
+                        };
+
+                        script.onerror = () => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                cleanup();
+                                reject(new Error('JSONP 腳本載入失敗'));
+                            }
+                        };
+
+                        const sep = url.includes('?') ? '&' : '?';
+                        script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}&_t=${Date.now()}`;
+                        document.body.appendChild(script);
+                    });
+                };
+
+                // 讀取雲端快照：先試 fetch，失敗自動走 JSONP
+                const fetchCloudEnvelope = async () => {
+                    if (!BACKUP_URL) return null;
+                    try {
+                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, {
+                            cache: 'no-store',
+                            redirect: 'follow'
+                        });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const result = await res.json();
+                        if (result && typeof result === 'object') return result;
+                    } catch (err) {
+                        console.warn('fetch 讀取雲端失敗，改用 JSONP:', err);
+                    }
+
+                    try {
+                        const jsonpResult = await requestViaJsonp(BACKUP_URL);
+                        if (jsonpResult && typeof jsonpResult === 'object') return jsonpResult;
+                    } catch (jsonpErr) {
+                        console.warn('JSONP 讀取雲端也失敗:', jsonpErr);
+                    }
+                    return null;
+                };
+
+                const fetchLatestCloudSnapshot = async () => {
+                    const env = await fetchCloudEnvelope();
+                    if (env && env.ok && env.data) return env.data;
+                    return null;
+                };
+
+                const applyCloudData = (result) => {
+                    if (!result || !result.ok || !result.data) return false;
+                    isHydrating = true;
+                    if (result.data.fundConfig) {
+                        fundConfig.value = { ...fundConfig.value, ...result.data.fundConfig };
+                    }
+                    if (result.data.rates) {
+                        rates.value = { ...rates.value, ...result.data.rates };
+                    }
+                    if (Array.isArray(result.data.expenses)) {
+                        expenses.value = normalizeExpenses(result.data.expenses);
+                    }
+                    saveLocalState();
+                    if (result.backupTime) {
+                        localStorage.setItem(LAST_BACKUP_KEY, result.backupTime);
+                    }
+                    const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    syncStatusText.value = `雲端已同步（${nowStr}）`;
+                    setTimeout(() => { isHydrating = false; }, 150);
+                    return true;
+                };
+
+                // 寫入雲端：優先 fetch POST，失敗則走 JSONP mode=save 備援
+                const pushToCloud = async (useBeacon = false) => {
+                    if (!BACKUP_URL) return false;
+                    if (backupTimer) {
+                        clearTimeout(backupTimer);
+                        backupTimer = null;
+                    }
+                    const bodyStr = JSON.stringify(buildPayload());
+
+                    if (useBeacon && navigator.sendBeacon) {
+                        try {
+                            const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
+                            navigator.sendBeacon(BACKUP_URL, blob);
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                            return true;
+                        } catch (e) {
+                            console.warn('sendBeacon 失敗，改用 fetch:', e);
+                        }
+                    }
+
+                    try {
+                        await fetch(BACKUP_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            keepalive: true,
+                            redirect: 'follow',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: bodyStr
+                        });
+                        localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                        const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+                        syncStatusText.value = `已寫入雲端（${nowStr}）`;
+                        return true;
+                    } catch (err) {
+                        console.warn('fetch POST 失敗，改用 JSONP 寫入:', err);
+                        try {
+                            const sep = BACKUP_URL.includes('?') ? '&' : '?';
+                            await requestViaJsonp(`${BACKUP_URL}${sep}mode=save&payload=${encodeURIComponent(bodyStr)}`);
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                            const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+                            syncStatusText.value = `已透過備援同步（${nowStr}）`;
+                            return true;
+                        } catch (jsonpErr) {
+                            console.error('實時雲端備份失敗:', jsonpErr);
+                            syncStatusText.value = '雲端連線逾時，已存於本機';
+                            return false;
+                        }
+                    }
+                };
+
+                const scheduleRealtimeBackup = () => {
+                    if (isHydrating) return;
+                    if (backupTimer) clearTimeout(backupTimer);
+                    backupTimer = setTimeout(() => {
+                        pushToCloud(false);
+                    }, REALTIME_DEBOUNCE_MS);
+                };
+
+                const syncFromCloudSilent = async (showToast = false) => {
+                    if (!BACKUP_URL || isSyncingAction.value) return;
+                    if (showToast) isSyncingAction.value = true;
+                    try {
+                        const result = await fetchCloudEnvelope();
+                        const updated = applyCloudData(result);
+                        if (showToast) {
+                            alert(updated ? '已同步雲端最新資料！' : '雲端尚無新資料或暫時無法連線，維持目前畫面。');
+                        }
+                    } catch (err) {
+                        console.warn('背景同步雲端備份失敗，保留本地快取:', err);
+                        if (showToast) alert('同步失敗，請稍後再試。');
+                    } finally {
+                        if (showToast) isSyncingAction.value = false;
+                    }
+                };
+
+                const restoreFromCloud = async (askConfirm = true) => {
+                    if (askConfirm && !confirm('確定要從雲端還原最新備份？目前裝置上的資料將會被覆蓋。')) return;
+                    isSyncingAction.value = true;
+                    try {
+                        const result = await fetchCloudEnvelope();
+                        if (!result || !result.ok || !result.data) {
+                            alert((result && result.message) || '查無雲端備份資料，請確認 GAS 部署權限為「任何人」。');
+                            return;
+                        }
+                        applyCloudData(result);
+                        if (askConfirm) alert('已從雲端還原最新備份！');
+                    } catch (err) {
+                        isHydrating = false;
+                        console.error('雲端還原失敗:', err);
+                        if (askConfirm) alert('雲端還原失敗，請稍後再試。');
+                    } finally {
+                        isSyncingAction.value = false;
+                    }
+                };
+
+                // 多人協作新增：先拉取雲端最新清單合併，再加入新紀錄並寫回
+                const addExpense = async () => {
+                    if (!newExpense.value.amount || isSyncingAction.value) return;
+                    isSyncingAction.value = true;
+                    try {
+                        const itemToAdd = {
+                            id: generateId(),
+                            date: newExpense.value.date,
+                            category: newExpense.value.category,
+                            title: newExpense.value.title.trim(),
+                            amount: Number(newExpense.value.amount),
+                            currency: newExpense.value.currency,
+                            payer: newExpense.value.payer
+                        };
+
+                        const cloudData = await fetchLatestCloudSnapshot();
+                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
+                            ? normalizeExpenses(cloudData.expenses)
+                            : normalizeExpenses(expenses.value);
+
+                        if (!baseList.some(item => item.id === itemToAdd.id)) {
+                            baseList.push(itemToAdd);
+                        }
+
+                        isHydrating = true;
+                        if (cloudData && cloudData.fundConfig) {
+                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
+                        }
+                        if (cloudData && cloudData.rates) {
+                            rates.value = { ...rates.value, ...cloudData.rates };
+                        }
+                        expenses.value = baseList;
+                        newExpense.value.title = '';
+                        newExpense.value.amount = '';
+                        saveLocalState();
+                        setTimeout(() => { isHydrating = false; }, 120);
+
+                        await pushToCloud(false);
+                    } finally {
+                        isSyncingAction.value = false;
+                    }
+                };
+
+                // 多人協作刪除：先拉取雲端最新清單，依唯一 id 移除指定紀錄後寫回
+                const deleteExpense = async (targetId) => {
+                    if (isSyncingAction.value) return;
+                    isSyncingAction.value = true;
+                    try {
+                        const cloudData = await fetchLatestCloudSnapshot();
+                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
+                            ? normalizeExpenses(cloudData.expenses)
+                            : normalizeExpenses(expenses.value);
+
+                        const filteredList = baseList.filter(item => item.id !== targetId);
+
+                        isHydrating = true;
+                        if (cloudData && cloudData.fundConfig) {
+                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
+                        }
+                        if (cloudData && cloudData.rates) {
+                            rates.value = { ...rates.value, ...cloudData.rates };
+                        }
+                        expenses.value = filteredList;
+                        saveLocalState();
+                        setTimeout(() => { isHydrating = false; }, 120);
+
+                        await pushToCloud(false);
+                    } finally {
+                        isSyncingAction.value = false;
+                    }
+                };
+
+                const totalFundUsed = computed(() => {
+                    let total = 0;
+                    expenses.value.forEach(exp => {
+                        if (exp.payer === '公基金') {
+                            let amountInEUR = exp.amount;
+                            if (exp.currency === 'TWD') {
+                                amountInEUR = exp.amount / rates.value.TWD;
+                            } else if (exp.currency === 'USD') {
+                                amountInEUR = exp.amount / rates.value.USD;
+                            }
+                            total += amountInEUR;
+                        }
+                    });
+                    return total;
+                });
+
+                const remainingFund = computed(() => {
+                    return fundConfig.value.initialTotal - totalFundUsed.value;
+                });
+
+                const settlements = computed(() => {
+                    let balances = {};
+                    users.value.forEach(u => balances[u] = 0);
+                    let totalSpent = 0;
+
+                    expenses.value.forEach(exp => {
+                        let amountInTWD = exp.amount;
+                        if (exp.currency === 'EUR') {
+                            amountInTWD = exp.amount * rates.value.TWD;
+                        } else if (exp.currency === 'USD') {
+                            amountInTWD = (exp.amount / rates.value.USD) * rates.value.TWD;
+                        }
+                        
+                        if (exp.payer === '公基金') {
+                            totalSpent += amountInTWD;
+                        } else {
+                            balances[exp.payer] += amountInTWD;
+                            totalSpent += amountInTWD;
+                        }
+                    });
+
+                    let perPerson = totalSpent / users.value.length;
+                    let netBalances = {};
+                    users.value.forEach(u => {
+                        netBalances[u] = balances[u] - perPerson;
+                    });
+
+                    let debtors = [];
+                    let creditors = [];
+
+                    users.value.forEach(u => {
+                        let diff = netBalances[u];
+                        if (diff < -0.01) debtors.push({ name: u, amount: -diff });
+                        if (diff > 0.01) creditors.push({ name: u, amount: diff });
+                    });
+
+                    let result = [];
+                    let i = 0, j = 0;
+                    while (i < debtors.length && j < creditors.length) {
+                        let d = debtors[i];
+                        let c = creditors[j];
+                        let amt = Math.min(d.amount, c.amount);
+
+                        result.push({ from: d.name, to: c.name, amount: amt });
+
+                        d.amount -= amt;
+                        c.amount -= amt;
+
+                        if (d.amount < 0.01) i++;
+                        if (c.amount < 0.01) j++;
+                    }
+                    return result;
+                });
+
+                watch([fundConfig, rates, expenses], () => {
+                    saveLocalState();
+                    scheduleRealtimeBackup();
+                }, { deep: true });
+
+                const handleVisibilityChange = () => {
+                    if (document.visibilityState === 'hidden' && !isHydrating) {
+                        pushToCloud(true);
+                    } else if (document.visibilityState === 'visible' && !isHydrating) {
+                        syncFromCloudSilent(false);
+                    }
+                };
+
+                onMounted(() => {
+                    isHydrating = true;
+                    loadLocalState();
+                    setTimeout(() => { isHydrating = false; }, 100);
+
+                    syncFromCloudSilent(false);
+                    document.addEventListener('visibilitychange', handleVisibilityChange);
+                    pollTimer = setInterval(() => {
+                        if (document.visibilityState === 'visible' && !isHydrating) {
+                            syncFromCloudSilent(false);
+                        }
+                    }, POLL_INTERVAL_MS);
+                });
+
+                onUnmounted(() => {
+                    document.removeEventListener('visibilitychange', handleVisibilityChange);
+                    if (pollTimer) clearInterval(pollTimer);
+                });
+
+                return {
+                    currentTab,
+                    users,
+                    payersList,
+                    tripDates,
+                    categories,
+                    getPlaceholder,
+                    fundConfig,
+                    rates,
+                    expenses,
+                    isSyncingAction,
+                    syncStatusText,
+                    newExpense,
+                    restoreFromCloud,
+                    syncFromCloudSilent,
+                    addExpense,
+                    deleteExpense,
+                    totalFundUsed,
+                    remainingFund,
+                    settlements
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
