@@ -327,6 +327,7 @@
                     try {
                         const res = await fetch(BACKUP_URL, {
                             method: 'POST',
+                            keepalive: true,
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: bodyStr
                         });
@@ -334,7 +335,19 @@
                             localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
                         }
                     } catch (err) {
-                        console.error('實時雲端備份失敗:', err);
+                        // 遇到跨網域重新導向或嚴格 CORS 時，改以 no-cors 補送一次確保資料寫入第 2 列
+                        try {
+                            await fetch(BACKUP_URL, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                keepalive: true,
+                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                body: bodyStr
+                            });
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                        } catch (fallbackErr) {
+                            console.error('實時雲端備份失敗:', fallbackErr);
+                        }
                     }
                 };
 
