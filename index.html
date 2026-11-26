@@ -135,3 +135,103 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div class="bg-white border border-amber-200 rounded-xl p-2.5">
               <div class="text-[11px] font-bold text-amber-800 mb-1">公基金總金額 (EUR)</div>
+              <input
+                id="fundInitialInput"
+                type="number"
+                step="1"
+                min="0"
+                value="1000"
+                class="w-full text-sm font-extrabold text-slate-900 bg-transparent border-0 p-0 focus:outline-none focus:ring-0"
+              />
+            </div>
+
+            <div class="bg-white border border-amber-200 rounded-xl p-2.5">
+              <div class="text-[11px] font-bold text-amber-800 mb-1">已使用總額</div>
+              <div id="fundSpentDisplay" class="text-sm font-extrabold text-rose-700">€ 0.00</div>
+            </div>
+          </div>
+
+          <div class="bg-amber-100/75 border border-amber-200 rounded-xl px-3 py-2 text-xs font-extrabold text-amber-950 flex items-center justify-between gap-1">
+            <span>公基金剩餘現金:</span>
+            <span id="fundRemainingDisplay" class="text-emerald-700">
+              € 1000.00 <span class="text-slate-600 font-semibold">(約 NT$ 35000)</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- 最下方還原按鈕 -->
+        <button
+          type="button"
+          id="restoreCloudBtn"
+          class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-2xl py-2.5 px-4 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition"
+        >
+          <span>☁️</span>
+          <span id="restoreCloudLabel">從雲端還原最新備份（支援 fetch 與 JSONP 自動備援）</span>
+        </button>
+      </div>
+
+      <!-- 分頁 2：結算對帳 -->
+      <div id="settlementView" class="hidden space-y-3.5">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+          <h2 class="text-sm font-extrabold text-slate-800">⚖️ 個人墊付結算（最小化轉帳）</h2>
+          <div id="settlementListContainer"></div>
+        </section>
+
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-extrabold text-slate-800">⚙️ 匯率與雲端同步設定</h2>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="rateTwdInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? TWD</label>
+              <input id="rateTwdInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label for="rateUsdInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? USD</label>
+              <input id="rateUsdInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label for="rateCnyInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? CNY</label>
+              <input id="rateCnyInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label for="backupUrlInput" class="block text-[11px] text-slate-500 mb-1">Google Apps Script 網址（覆蓋第 2 列）</label>
+            <input id="backupUrlInput" type="url" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+          <button
+            type="button"
+            id="manualSaveCloudBtn"
+            class="w-full bg-rose-700 hover:bg-rose-800 text-white font-bold py-2 rounded-xl text-xs transition"
+          >
+            立即覆蓋備份至雲端第 2 列
+          </button>
+        </section>
+      </div>
+    </main>
+
+    <!-- 底部導航列 -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 shadow-lg z-20">
+      <button
+        type="button"
+        id="navLedgerBtn"
+        class="py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 text-rose-700 bg-rose-50/40 transition"
+      >
+        <span>💰</span>
+        <span>記帳明細</span>
+      </button>
+      <button
+        type="button"
+        id="navSettlementBtn"
+        class="py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 text-slate-500 transition"
+      >
+        <span>⚖️</span>
+        <span>結算對帳</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_BACKUP_URL = "https://script.google.com/macros/s/AKfycbyNgPc952NwqpazKlxcok91TYvtCpWE0Ib2gwAnRQvLeAS6idCymu6ZZ8hXflzY4-O6yA/exec";
+      const STORAGE_KEY = "italy_10d_split_vanilla_final_v1";
+      const DEVICE_ID = "italy_trip_multi_user_web";
+      const REALTIME_DEBOUNCE_MS = 1200;
