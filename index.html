@@ -1,295 +1,641 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>義大利 10 天旅行分帳</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-      background-color: #f8fafc;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
-</head>
-<body class="bg-slate-50 text-slate-800">
-  <div id="app" class="min-h-screen flex flex-col max-w-md mx-auto bg-white shadow-xl relative pb-20">
-    <!-- 頂部玫瑰紅標題列 -->
-    <header class="bg-rose-700 text-white px-4 py-3.5 text-center shadow">
-      <h1 class="text-lg font-extrabold tracking-wide">義大利 10 天旅行分帳</h1>
-      <p class="text-[11px] text-rose-100 mt-0.5">2026.12.23 - 2027.01.03 | 4人同行 · 多人雲端同步</p>
-      <div id="syncStatusBanner" class="hidden mt-1.5 text-[11px] text-rose-50 bg-rose-900/35 px-2.5 py-0.5 rounded-full inline-block"></div>
-    </header>
-
-    <!-- 主內容區 -->
-    <main class="flex-1 px-3.5 pt-3.5 space-y-3.5">
-      <!-- 分頁 1：記帳明細 -->
-      <div id="ledgerView" class="space-y-3.5">
-        <!-- 新增消費記錄卡片 -->
-        <section class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-slate-800">新增消費記錄</h2>
-            <button
-              type="button"
-              id="syncNowBtn"
-              class="inline-flex items-center gap-1 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 active:scale-95 border border-slate-300 rounded-xl px-2.5 py-1.5 transition"
-            >
-              <span>🔄</span>
-              <span id="syncNowLabel">立即同步雲端</span>
-            </button>
-          </div>
-
-          <!-- 消費日期膠囊按鈕列 -->
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">消費日期</label>
-            <div id="dateChips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
-            <div class="h-2 bg-slate-200/80 rounded-full mt-1 overflow-hidden">
-              <div class="h-full w-3/5 bg-slate-400/70 rounded-full"></div>
-            </div>
-          </div>
-
-          <!-- 消費類別 -->
-          <div>
-            <label for="categorySelect" class="block text-xs font-bold text-slate-600 mb-1">消費類別</label>
-            <select
-              id="categorySelect"
-              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-            ></select>
-          </div>
-
-          <!-- 項目名稱 / 備註 -->
-          <div>
-            <label for="titleInput" class="block text-xs font-bold text-slate-600 mb-1">項目名稱 / 備註 (選填)</label>
-            <input
-              id="titleInput"
-              type="text"
-              placeholder="例如：晚餐餐廳預訂"
-              class="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
-          </div>
-
-          <!-- 金額與幣別 -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label for="amountInput" class="block text-xs font-bold text-slate-600 mb-1">金額</label>
-              <input
-                id="amountInput"
-                type="number"
-                step="0.01"
-                min="0.01"
-                placeholder="0.00"
-                class="w-full border border-slate-200 bg-slate-50/70 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-              />
-            </div>
-            <div>
-              <label for="currencySelect" class="block text-xs font-bold text-slate-600 mb-1">幣別</label>
-              <select
-                id="currencySelect"
-                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-              >
-                <option value="EUR">歐元 (€)</option>
-                <option value="TWD">台幣 (NT$)</option>
-                <option value="USD">美金 ($)</option>
-                <option value="CNY">人民幣 (¥)</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- 付款方式（公基金 + 成員A/B/C/D） -->
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">付款方式</label>
-            <div id="payerChips" class="grid grid-cols-5 gap-1.5"></div>
-          </div>
-
-          <!-- 分攤成員（成員A/B/C/D） -->
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">分攤成員</label>
-            <div id="splitMemberChips" class="grid grid-cols-4 gap-1.5"></div>
-          </div>
-
-          <!-- 新增消費記錄按鈕 -->
-          <button
-            type="button"
-            id="addExpenseBtn"
-            class="w-full bg-rose-700 hover:bg-rose-800 active:scale-[0.99] text-white font-extrabold py-2.5 rounded-xl shadow-sm transition text-sm"
-          >
-            新增消費記錄
-          </button>
-        </section>
-
-        <!-- 消費明細區塊 -->
-        <section class="space-y-2">
-          <h2 id="expenseListTitle" class="text-sm font-extrabold text-slate-800 px-0.5">消費明細 (0)</h2>
-          <div id="expenseListContainer" class="space-y-2"></div>
-        </section>
-
-        <!-- 琥珀色公基金管理看板 -->
-        <section class="bg-amber-50/90 border border-amber-300 rounded-2xl p-3.5 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-amber-950 flex items-center gap-1.5">
-              <span>💰</span>
-              <span>公基金管理看板</span>
-            </h2>
-            <span class="text-[11px] font-bold bg-amber-200/90 text-amber-950 px-2.5 py-0.5 rounded-full">
-              獨立水庫
-            </span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-white border border-amber-200 rounded-xl p-2.5">
-              <div class="text-[11px] font-bold text-amber-800 mb-1">公基金總金額 (EUR)</div>
-              <input
-                id="fundInitialInput"
-                type="number"
-                step="1"
-                min="0"
-                value="1000"
-                class="w-full text-sm font-extrabold text-slate-900 bg-transparent border-0 p-0 focus:outline-none focus:ring-0"
-              />
-            </div>
-
-            <div class="bg-white border border-amber-200 rounded-xl p-2.5">
-              <div class="text-[11px] font-bold text-amber-800 mb-1">已使用總額</div>
-              <div id="fundSpentDisplay" class="text-sm font-extrabold text-rose-700">€ 0.00</div>
-            </div>
-          </div>
-
-          <div class="bg-amber-100/75 border border-amber-200 rounded-xl px-3 py-2 text-xs font-extrabold text-amber-950 flex items-center justify-between gap-1">
-            <span>公基金剩餘現金:</span>
-            <span id="fundRemainingDisplay" class="text-emerald-700">
-              € 1000.00 <span class="text-slate-600 font-semibold">(約 NT$ 35000)</span>
-            </span>
-          </div>
-        </section>
-
-        <!-- 最下方還原按鈕 -->
-        <button
-          type="button"
-          id="restoreCloudBtn"
-          class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-2xl py-2.5 px-4 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition"
-        >
-          <span>☁️</span>
-          <span id="restoreCloudLabel">從雲端還原最新備份（支援 fetch 與 JSONP 自動備援）</span>
-        </button>
-      </div>
-
-      <!-- 分頁 2：結算對帳 -->
-      <div id="settlementView" class="hidden space-y-3.5">
-        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
-          <h2 class="text-sm font-extrabold text-slate-800">⚖️ 個人墊付結算（最小化轉帳）</h2>
-          <div id="settlementListContainer"></div>
-        </section>
-
-        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-          <h2 class="text-sm font-extrabold text-slate-800">⚙️ 匯率與雲端同步設定</h2>
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label for="rateTwdInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? TWD</label>
-              <input id="rateTwdInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label for="rateUsdInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? USD</label>
-              <input id="rateUsdInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label for="rateCnyInput" class="block text-[11px] text-slate-500 mb-1">1 EUR = ? CNY</label>
-              <input id="rateCnyInput" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
-            </div>
-          </div>
-          <div>
-            <label for="backupUrlInput" class="block text-[11px] text-slate-500 mb-1">Google Apps Script 網址（覆蓋第 2 列）</label>
-            <input id="backupUrlInput" type="url" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
-          </div>
-          <button
-            type="button"
-            id="manualSaveCloudBtn"
-            class="w-full bg-rose-700 hover:bg-rose-800 text-white font-bold py-2 rounded-xl text-xs transition"
-          >
-            立即覆蓋備份至雲端第 2 列
-          </button>
-        </section>
-      </div>
-    </main>
-
-    <!-- 底部導航列 -->
-    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 shadow-lg z-20">
-      <button
-        type="button"
-        id="navLedgerBtn"
-        class="py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 text-rose-700 bg-rose-50/40 transition"
-      >
-        <span>💰</span>
-        <span>記帳明細</span>
-      </button>
-      <button
-        type="button"
-        id="navSettlementBtn"
-        class="py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 text-slate-500 transition"
-      >
-        <span>⚖️</span>
-        <span>結算對帳</span>
-      </button>
-    </nav>
-  </div>
-
-  <script>
-    (function () {
-      const DEFAULT_BACKUP_URL = "https://script.google.com/macros/s/AKfycbyNgPc952NwqpazKlxcok91TYvtCpWE0Ib2gwAnRQvLeAS6idCymu6ZZ8hXflzY4-O6yA/exec";
-      const STORAGE_KEY = "italy_10d_split_vanilla_abcd_v1";
-      const DEVICE_ID = "italy_trip_multi_user_web";
-      const REALTIME_DEBOUNCE_MS = 1200;
-
-      const TRIP_DATES = [
-        "12/23", "12/24", "12/25", "12/26", "12/27",
-        "12/28", "12/29", "12/30", "12/31", "01/01",
-        "01/02", "01/03"
-      ];
-
-      const CATEGORIES = [
-        "晚餐", "早餐", "午餐", "其他餐食購買",
-        "門票", "交通-火車", "交通-飛機", "交通-公車",
-        "交通-租車", "玩樂", "住宿", "其他"
-      ];
-
-      const MEMBERS = ["成員A", "成員B", "成員C", "成員D"];
-      const PAYERS = ["公基金", ...MEMBERS];
-
-      const PLACEHOLDERS = {
-        "晚餐": "例如：晚餐餐廳預訂",
-        "早餐": "例如：飯店早餐或咖啡可頌",
-        "午餐": "例如：披薩或義式麵店",
-        "其他餐食購買": "例如：超市飲料、水果或點心",
-        "門票": "例如：博物館或教堂門票",
-        "交通-火車": "例如：威尼斯往波隆那火車票",
-        "交通-飛機": "例如：機票或行李加購",
-        "交通-公車": "例如：市區公車或機場接駁",
-        "交通-租車": "例如：租車費或加油",
-        "玩樂": "例如：導覽或體驗行程",
-        "住宿": "例如：民宿或飯店尾款",
-        "其他": "例如：備註說明"
-      };
-
-      const state = {
-        currentTab: "ledger",
-        isSyncing: false,
-        backupUrl: DEFAULT_BACKUP_URL,
-        fundConfig: { initialTotal: 1000 },
-        rates: { EUR: 1, TWD: 35, USD: 1.08, CNY: 7.8 },
-        expenses: [],
-        form: {
-          date: "12/23",
-          category: "晚餐",
-          title: "",
-          amount: "",
-          currency: "EUR",
-          payer: "公基金",
-          splitWith: [...MEMBERS]
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>義大利10天旅行分帳系統</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-size: 15px;
         }
-      };
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 pb-24">
+    <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col bg-white shadow-lg">
+        
+        <!-- 頂部標題列 -->
+        <header class="bg-rose-600 text-white p-3.5 sticky top-0 z-50 shadow-md">
+            <h1 class="text-lg font-bold text-center">義大利 10 天旅行分帳</h1>
+            <p class="text-xs text-rose-100 text-center mt-0.5">2026.12.23 - 2027.01.03 | 4人同行・多人雲端同步</p>
+        </header>
 
-      let backupTimer = null;
+        <!-- 主要內容區 -->
+        <main class="flex-1 p-4 overflow-y-auto">
+            
+            <!-- Tab 1: 記帳/分帳頁面 -->
+            <div v-show="currentTab === 'expense'">
+                
+                <!-- 新增消費表單 -->
+                <div class="bg-gray-100 p-4 rounded-xl mb-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-base font-bold text-gray-800">新增消費記錄</h2>
+                        <button type="button" @click="syncFromCloudSilent(true)"
+                                class="text-xs bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded-lg shadow-sm hover:bg-gray-50">
+                            🔄 立即同步雲端
+                        </button>
+                    </div>
+                    <form @submit.prevent="addExpense" class="space-y-3">
+                        
+                        <!-- 消費日期 (按鈕點擊選擇) -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">消費日期</label>
+                            <div class="flex gap-1.5 overflow-x-auto pb-1">
+                                <button type="button" v-for="d in tripDates" :key="d"
+                                        @click="newExpense.date = d"
+                                        :class="newExpense.date === d ? 'bg-rose-600 text-white font-bold shadow' : 'bg-white text-gray-700 border'"
+                                        class="px-3 py-1.5 text-xs rounded-full whitespace-nowrap transition shrink-0">
+                                    {{ d }}
+                                </button>
+                            </div>
+                        </div>
 
-      function setSyncStatus(text) {
+                        <!-- 消費類別 -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">消費類別</label>
+                            <select v-model="newExpense.category" class="w-full p-2.5 text-sm border rounded-xl bg-white">
+                                <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
+                            </select>
+                        </div>
+
+                        <!-- 項目名稱 / 備註 (選填) -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">項目名稱 / 備註 (選填)</label>
+                            <input v-model="newExpense.title" type="text"
+                                   class="w-full p-2.5 text-sm border rounded-xl bg-white" 
+                                   :placeholder="getPlaceholder(newExpense.category)">
+                        </div>
+
+                        <div class="flex gap-2">
+                            <div class="flex-1">
+                                <label class="block text-xs font-medium text-gray-700 mb-1">金額</label>
+                                <input v-model.number="newExpense.amount" type="number" step="0.01" required class="w-full p-2.5 text-sm border rounded-xl bg-white" placeholder="0.00">
+                            </div>
+                            <div class="w-32">
+                                <label class="block text-xs font-medium text-gray-700 mb-1">幣別</label>
+                                <select v-model="newExpense.currency" class="w-full p-2.5 text-sm border rounded-xl bg-white">
+                                    <option value="EUR">歐元 (€)</option>
+                                    <option value="TWD">台幣 ($)</option>
+                                    <option value="USD">美金 ($)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 付款方式 (公基金、成員A、成員B、成員C、成員D) -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">付款方式</label>
+                            <div class="grid grid-cols-5 gap-1.5">
+                                <button type="button" v-for="payer in payersList" :key="payer"
+                                        @click="newExpense.payer = payer"
+                                        :class="newExpense.payer === payer ? 'bg-rose-600 text-white font-bold shadow' : 'bg-white text-gray-700 border'"
+                                        class="py-2 text-xs rounded-xl transition">
+                                    {{ payer }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" :disabled="isSyncingAction" class="w-full bg-rose-600 text-white font-bold p-3 rounded-xl text-sm shadow hover:bg-rose-700 transition disabled:opacity-60">
+                            {{ isSyncingAction ? '同步中...' : '新增消費記錄' }}
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 消費明細 -->
+                <h3 class="text-base font-bold mb-2 text-gray-800">消費明細 ({{ expenses.length }})</h3>
+                <div v-if="expenses.length === 0" class="text-sm text-gray-500 text-center py-4 bg-white border rounded-xl mb-4">
+                    目前尚無消費記錄
+                </div>
+                <div v-else class="space-y-2 mb-4">
+                    <div v-for="exp in expenses" :key="exp.id" class="bg-white border border-gray-200 p-3 rounded-xl flex justify-between items-center shadow-sm">
+                        <div>
+                            <div class="flex items-center gap-2 mb-0.5 flex-wrap">
+                                <span class="text-xs bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-bold">{{ exp.date }}</span>
+                                <span class="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-medium">{{ exp.category }}</span>
+                                <span v-if="exp.payer === '公基金'" class="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-bold">公基金支出</span>
+                                <p class="text-sm font-bold text-gray-800">{{ exp.title || exp.category }}</p>
+                            </div>
+                            <p class="text-xs text-gray-500">付費來源: <span class="font-medium text-gray-700">{{ exp.payer }}</span></p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-bold text-rose-600">{{ exp.currency }} {{ Number(exp.amount).toFixed(2) }}</p>
+                            <button @click="deleteExpense(exp.id)" class="text-xs text-red-500 underline mt-1">刪除</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 公基金管理看板 -->
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl mb-4 shadow-sm">
+                    <h2 class="text-sm font-bold text-amber-900 mb-2 flex justify-between items-center">
+                        <span>💰 公基金管理看板</span>
+                        <span class="text-xs text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">獨立水庫</span>
+                    </h2>
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="block text-xs font-medium text-amber-800 mb-1">公基金總金額 (EUR)</label>
+                            <input v-model.number="fundConfig.initialTotal" type="number" step="1" class="w-full p-2 text-sm border border-amber-300 rounded-lg bg-white font-bold text-amber-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-amber-800 mb-1">已使用總額</label>
+                            <div class="p-2 text-sm font-bold text-rose-600 bg-white border border-amber-300 rounded-lg flex items-center">
+                                € {{ totalFundUsed.toFixed(2) }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-lg border border-amber-200 flex justify-between items-center">
+                        <span class="text-xs font-medium text-gray-600">公基金剩餘現金:</span>
+                        <span class="text-base font-bold" :class="remainingFund >= 0 ? 'text-emerald-600' : 'text-red-600'">
+                            € {{ remainingFund.toFixed(2) }} <span class="text-xs font-normal text-gray-500">(約 NT$ {{ (remainingFund * rates.TWD).toFixed(0) }})</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: 結算對帳頁面 -->
+            <div v-show="currentTab === 'settlement'">
+                <div class="bg-rose-50 p-3.5 rounded-xl mb-4">
+                    <h2 class="text-base font-bold text-rose-800 mb-1">結算與匯率換算</h2>
+                    <p class="text-xs text-gray-600">自動將個人代墊與公基金支出納入總花費均分，並給出最佳轉帳建議。</p>
+                </div>
+
+                <div class="bg-white border border-gray-200 p-3.5 rounded-xl shadow-sm mb-4">
+                    <h3 class="text-sm font-bold mb-2.5 text-gray-800">即時匯率設定 (基準 EUR)</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">1 EUR = TWD</label>
+                            <input v-model.number="rates.TWD" type="number" class="w-full p-2 text-sm border rounded-lg bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">1 EUR = USD</label>
+                            <input v-model.number="rates.USD" type="number" step="0.01" class="w-full p-2 text-sm border rounded-lg bg-gray-50">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-gray-200 p-3.5 rounded-xl shadow-sm mb-4">
+                    <h3 class="text-sm font-bold mb-2.5 text-gray-800">最優轉帳建議</h3>
+                    <div v-if="settlements.length === 0" class="text-sm text-gray-500 text-center py-4">
+                        目前帳目已結清或尚無消費記錄
+                    </div>
+                    <div v-else class="space-y-2">
+                        <div v-for="(s, idx) in settlements" :key="idx" class="p-2.5 bg-gray-50 rounded-xl border text-sm font-medium flex justify-between items-center">
+                            <span><strong class="text-rose-600">{{ s.from }}</strong> 轉給 <strong class="text-rose-600">{{ s.to }}</strong></span>
+                            <span class="font-bold text-gray-800">NT$ {{ s.amount.toFixed(0) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 頁面最下方：雲端還原按鈕 -->
+            <div class="pt-2 pb-2 text-center">
+                <button type="button" @click="restoreFromCloud(true)"
+                        class="w-full py-2.5 px-4 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-xl text-xs font-medium shadow-sm transition">
+                    ☁️ 從雲端還原最新備份（支援多人同步增減）
+                </button>
+            </div>
+
+        </main>
+
+        <!-- 底部導航列 -->
+        <nav class="bg-white border-t border-gray-200 flex justify-around py-2.5 fixed bottom-0 left-0 right-0 max-w-md mx-auto shadow-lg z-50">
+            <button @click="currentTab = 'expense'" :class="currentTab === 'expense' ? 'text-rose-600 font-bold' : 'text-gray-500'" class="flex flex-col items-center text-sm flex-1">
+                <span>💰 記帳明細</span>
+            </button>
+            <button @click="currentTab = 'settlement'" :class="currentTab === 'settlement' ? 'text-rose-600 font-bold' : 'text-gray-500'" class="flex flex-col items-center text-sm flex-1">
+                <span>⚖️ 結算對帳</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, watch, onMounted, onUnmounted } = Vue;
+
+        const STORAGE_KEY = 'italy_trip_app_state_v1';
+        const LAST_BACKUP_KEY = 'italy_trip_last_backup_v1';
+        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
+        const REALTIME_DEBOUNCE_MS = 1200;
+        const POLL_INTERVAL_MS = 15000;
+
+        createApp({
+            setup() {
+                const currentTab = ref('expense');
+                const users = ref(['成員A', '成員B', '成員C', '成員D']);
+                const payersList = ['公基金', '成員A', '成員B', '成員C', '成員D'];
+                
+                const tripDates = ['12/23', '12/24', '12/25', '12/26', '12/27', '12/28', '12/29', '12/30', '12/31', '01/01', '01/02', '01/03'];
+                
+                const categories = [
+                    '交通-飛機', '交通-火車', '交通-公車', '交通-租車',
+                    '早餐', '午餐', '晚餐', '其他餐食購買',
+                    '門票', '玩樂', '住宿', '其他'
+                ];
+
+                const getPlaceholder = (cat) => {
+                    const hints = {
+                        '交通-飛機': '例如：航班編號、機場交通',
+                        '交通-火車': '例如：義大利國鐵 / 區間車票',
+                        '交通-公車': '例如：市區公車 / 地鐵票',
+                        '交通-租車': '例如：租車與加油費用',
+                        '早餐': '例如：飯店早餐 / 咖啡廳',
+                        '午餐': '例如：餐廳名稱或餐點',
+                        '晚餐': '例如：晚餐餐廳預訂',
+                        '其他餐食購買': '例如：超市購物、零食水',
+                        '門票': '例如：景點門票費用',
+                        '玩樂': '例如：導覽、體驗活動',
+                        '住宿': '例如：飯店尾款或住宿費',
+                        '其他': '例如：紀念品、雜支'
+                    };
+                    return hints[cat] || '請輸入詳細消費內容...';
+                };
+
+                const fundConfig = ref({
+                    initialTotal: 1000
+                });
+
+                const rates = ref({
+                    EUR: 1,
+                    TWD: 35.0,
+                    USD: 1.08
+                });
+
+                const expenses = ref([]);
+                const isSyncingAction = ref(false);
+
+                const newExpense = ref({
+                    date: '12/23',
+                    category: '晚餐',
+                    title: '',
+                    amount: '',
+                    currency: 'EUR',
+                    payer: '公基金'
+                });
+
+                let isHydrating = false;
+                let backupTimer = null;
+                let pollTimer = null;
+
+                const generateId = () => `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+                const normalizeExpenses = (list) => {
+                    if (!Array.isArray(list)) return [];
+                    return list.map(item => ({
+                        id: item.id || generateId(),
+                        date: item.date || '12/23',
+                        category: item.category || '其他',
+                        title: item.title || '',
+                        amount: Number(item.amount || 0),
+                        currency: item.currency || 'EUR',
+                        payer: item.payer || '公基金'
+                    }));
+                };
+
+                const buildPayload = () => ({
+                    deviceId: 'italy_trip_multi_user_web',
+                    data: {
+                        fundConfig: fundConfig.value,
+                        fundTotalTWD: Number(fundConfig.value.initialTotal || 0) * Number(rates.value.TWD || 35),
+                        rates: rates.value,
+                        expenses: expenses.value
+                    }
+                });
+
+                const saveLocalState = () => {
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                            fundConfig: fundConfig.value,
+                            rates: rates.value,
+                            expenses: expenses.value
+                        }));
+                    } catch (e) {
+                        console.error('儲存本地資料失敗:', e);
+                    }
+                };
+
+                const loadLocalState = () => {
+                    try {
+                        const raw = localStorage.getItem(STORAGE_KEY);
+                        if (!raw) return;
+                        const parsed = JSON.parse(raw);
+                        if (parsed.fundConfig) fundConfig.value = { ...fundConfig.value, ...parsed.fundConfig };
+                        if (parsed.rates) rates.value = { ...rates.value, ...parsed.rates };
+                        if (Array.isArray(parsed.expenses)) expenses.value = normalizeExpenses(parsed.expenses);
+                    } catch (e) {
+                        console.error('讀取本地資料失敗:', e);
+                    }
+                };
+
+                const applyCloudData = (result) => {
+                    if (!result || !result.ok || !result.data) return false;
+                    isHydrating = true;
+                    if (result.data.fundConfig) {
+                        fundConfig.value = { ...fundConfig.value, ...result.data.fundConfig };
+                    }
+                    if (result.data.rates) {
+                        rates.value = { ...rates.value, ...result.data.rates };
+                    }
+                    if (Array.isArray(result.data.expenses)) {
+                        expenses.value = normalizeExpenses(result.data.expenses);
+                    }
+                    saveLocalState();
+                    if (result.backupTime) {
+                        localStorage.setItem(LAST_BACKUP_KEY, result.backupTime);
+                    }
+                    setTimeout(() => { isHydrating = false; }, 150);
+                    return true;
+                };
+
+                const fetchLatestCloudSnapshot = async () => {
+                    if (!BACKUP_URL) return null;
+                    try {
+                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                        const result = await res.json();
+                        if (result && result.ok && result.data) {
+                            return result.data;
+                        }
+                    } catch (err) {
+                        console.warn('讀取雲端最新快照失敗:', err);
+                    }
+                    return null;
+                };
+
+                const pushToCloud = async (useBeacon = false) => {
+                    if (!BACKUP_URL) return;
+                    if (backupTimer) {
+                        clearTimeout(backupTimer);
+                        backupTimer = null;
+                    }
+                    const bodyStr = JSON.stringify(buildPayload());
+
+                    if (useBeacon && navigator.sendBeacon) {
+                        try {
+                            const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
+                            navigator.sendBeacon(BACKUP_URL, blob);
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                            return;
+                        } catch (e) {
+                            console.warn('sendBeacon 失敗，改用 fetch:', e);
+                        }
+                    }
+
+                    try {
+                        await fetch(BACKUP_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: bodyStr
+                        });
+                        localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                    } catch (err) {
+                        console.error('實時雲端備份失敗:', err);
+                    }
+                };
+
+                const scheduleRealtimeBackup = () => {
+                    if (isHydrating) return;
+                    if (backupTimer) clearTimeout(backupTimer);
+                    backupTimer = setTimeout(() => {
+                        pushToCloud(false);
+                    }, REALTIME_DEBOUNCE_MS);
+                };
+
+                const syncFromCloudSilent = async (showToast = false) => {
+                    if (!BACKUP_URL || isSyncingAction.value) return;
+                    try {
+                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                        const result = await res.json();
+                        const updated = applyCloudData(result);
+                        if (showToast) {
+                            alert(updated ? '已同步雲端最新資料！' : '雲端尚無新資料，維持目前畫面。');
+                        }
+                    } catch (err) {
+                        console.warn('背景同步雲端備份失敗，保留本地快取:', err);
+                        if (showToast) alert('同步失敗，請稍後再試。');
+                    }
+                };
+
+                const restoreFromCloud = async (askConfirm = true) => {
+                    if (askConfirm && !confirm('確定要從雲端還原最新備份？目前裝置上的資料將會被覆蓋。')) return;
+                    try {
+                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                        const result = await res.json();
+                        if (!result.ok || !result.data) {
+                            alert(result.message || '查無雲端備份資料');
+                            return;
+                        }
+                        applyCloudData(result);
+                        if (askConfirm) alert('已從雲端還原最新備份！');
+                    } catch (err) {
+                        isHydrating = false;
+                        console.error('雲端還原失敗:', err);
+                        if (askConfirm) alert('雲端還原失敗，請稍後再試。');
+                    }
+                };
+
+                // 多人協作新增：先拉取雲端最新清單合併，再加入新紀錄並寫回
+                const addExpense = async () => {
+                    if (!newExpense.value.amount || isSyncingAction.value) return;
+                    isSyncingAction.value = true;
+                    try {
+                        const itemToAdd = {
+                            id: generateId(),
+                            date: newExpense.value.date,
+                            category: newExpense.value.category,
+                            title: newExpense.value.title.trim(),
+                            amount: Number(newExpense.value.amount),
+                            currency: newExpense.value.currency,
+                            payer: newExpense.value.payer
+                        };
+
+                        const cloudData = await fetchLatestCloudSnapshot();
+                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
+                            ? normalizeExpenses(cloudData.expenses)
+                            : normalizeExpenses(expenses.value);
+
+                        if (!baseList.some(item => item.id === itemToAdd.id)) {
+                            baseList.push(itemToAdd);
+                        }
+
+                        isHydrating = true;
+                        if (cloudData && cloudData.fundConfig) {
+                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
+                        }
+                        if (cloudData && cloudData.rates) {
+                            rates.value = { ...rates.value, ...cloudData.rates };
+                        }
+                        expenses.value = baseList;
+                        newExpense.value.title = '';
+                        newExpense.value.amount = '';
+                        saveLocalState();
+                        setTimeout(() => { isHydrating = false; }, 120);
+
+                        await pushToCloud(false);
+                    } finally {
+                        isSyncingAction.value = false;
+                    }
+                };
+
+                // 多人協作刪除：先拉取雲端最新清單，依唯一 id 移除指定紀錄後寫回
+                const deleteExpense = async (targetId) => {
+                    if (isSyncingAction.value) return;
+                    isSyncingAction.value = true;
+                    try {
+                        const cloudData = await fetchLatestCloudSnapshot();
+                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
+                            ? normalizeExpenses(cloudData.expenses)
+                            : normalizeExpenses(expenses.value);
+
+                        const filteredList = baseList.filter(item => item.id !== targetId);
+
+                        isHydrating = true;
+                        if (cloudData && cloudData.fundConfig) {
+                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
+                        }
+                        if (cloudData && cloudData.rates) {
+                            rates.value = { ...rates.value, ...cloudData.rates };
+                        }
+                        expenses.value = filteredList;
+                        saveLocalState();
+                        setTimeout(() => { isHydrating = false; }, 120);
+
+                        await pushToCloud(false);
+                    } finally {
+                        isSyncingAction.value = false;
+                    }
+                };
+
+                const totalFundUsed = computed(() => {
+                    let total = 0;
+                    expenses.value.forEach(exp => {
+                        if (exp.payer === '公基金') {
+                            let amountInEUR = exp.amount;
+                            if (exp.currency === 'TWD') {
+                                amountInEUR = exp.amount / rates.value.TWD;
+                            } else if (exp.currency === 'USD') {
+                                amountInEUR = exp.amount / rates.value.USD;
+                            }
+                            total += amountInEUR;
+                        }
+                    });
+                    return total;
+                });
+
+                const remainingFund = computed(() => {
+                    return fundConfig.value.initialTotal - totalFundUsed.value;
+                });
+
+                const settlements = computed(() => {
+                    let balances = {};
+                    users.value.forEach(u => balances[u] = 0);
+                    let totalSpent = 0;
+
+                    expenses.value.forEach(exp => {
+                        let amountInTWD = exp.amount;
+                        if (exp.currency === 'EUR') {
+                            amountInTWD = exp.amount * rates.value.TWD;
+                        } else if (exp.currency === 'USD') {
+                            amountInTWD = (exp.amount / rates.value.USD) * rates.value.TWD;
+                        }
+                        
+                        if (exp.payer === '公基金') {
+                            totalSpent += amountInTWD;
+                        } else {
+                            balances[exp.payer] += amountInTWD;
+                            totalSpent += amountInTWD;
+                        }
+                    });
+
+                    let perPerson = totalSpent / users.value.length;
+                    let netBalances = {};
+                    users.value.forEach(u => {
+                        netBalances[u] = balances[u] - perPerson;
+                    });
+
+                    let debtors = [];
+                    let creditors = [];
+
+                    users.value.forEach(u => {
+                        let diff = netBalances[u];
+                        if (diff < -0.01) debtors.push({ name: u, amount: -diff });
+                        if (diff > 0.01) creditors.push({ name: u, amount: diff });
+                    });
+
+                    let result = [];
+                    let i = 0, j = 0;
+                    while (i < debtors.length && j < creditors.length) {
+                        let d = debtors[i];
+                        let c = creditors[j];
+                        let amt = Math.min(d.amount, c.amount);
+
+                        result.push({ from: d.name, to: c.name, amount: amt });
+
+                        d.amount -= amt;
+                        c.amount -= amt;
+
+                        if (d.amount < 0.01) i++;
+                        if (c.amount < 0.01) j++;
+                    }
+                    return result;
+                });
+
+                watch([fundConfig, rates, expenses], () => {
+                    saveLocalState();
+                    scheduleRealtimeBackup();
+                }, { deep: true });
+
+                const handleVisibilityChange = () => {
+                    if (document.visibilityState === 'hidden' && !isHydrating) {
+                        pushToCloud(true);
+                    } else if (document.visibilityState === 'visible' && !isHydrating) {
+                        syncFromCloudSilent(false);
+                    }
+                };
+
+                onMounted(() => {
+                    isHydrating = true;
+                    loadLocalState();
+                    setTimeout(() => { isHydrating = false; }, 100);
+
+                    syncFromCloudSilent(false);
+                    document.addEventListener('visibilitychange', handleVisibilityChange);
+                    pollTimer = setInterval(() => {
+                        if (document.visibilityState === 'visible' && !isHydrating) {
+                            syncFromCloudSilent(false);
+                        }
+                    }, POLL_INTERVAL_MS);
+                });
+
+                onUnmounted(() => {
+                    document.removeEventListener('visibilitychange', handleVisibilityChange);
+                    if (pollTimer) clearInterval(pollTimer);
+                });
+
+                return {
+                    currentTab,
+                    users,
+                    payersList,
+                    tripDates,
+                    categories,
+                    getPlaceholder,
+                    fundConfig,
+                    rates,
+                    expenses,
+                    isSyncingAction,
+                    newExpense,
+                    restoreFromCloud,
+                    syncFromCloudSilent,
+                    addExpense,
+                    deleteExpense,
+                    totalFundUsed,
+                    remainingFund,
+                    settlements
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
