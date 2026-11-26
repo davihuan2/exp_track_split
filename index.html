@@ -1,398 +1,493 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>義大利10天旅行分帳系統</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Vue 3 -->
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-    <style>
-        body { font-size: 15px; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>東義大利10天｜旅途記帳與公基金分帳（David & Amber）</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #047857;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .header {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      margin-bottom: 14px;
+    }
+    .header h1 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+    }
+    .fund-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .fund-box {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .fund-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .fund-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .fund-remaining.positive { color: var(--success); }
+    .fund-remaining.negative { color: var(--danger); }
+    .backup-bar {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-group-inline {
+      display: flex;
+      gap: 6px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
+    .form-row {
+      margin-bottom: 10px;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    .members {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .member-chip {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .member-chip.selected {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-outline-full {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px;
+      border: 1px solid var(--primary);
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-danger-sm {
+      border: none;
+      background: #fee2e2;
+      color: var(--danger);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .expense-item {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .expense-item:last-child { border-bottom: none; }
+    .expense-meta { font-size: 0.8rem; color: var(--muted); }
+    .settlement-item {
+      padding: 10px 12px;
+      background: var(--primary-soft);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+  </style>
 </head>
-<body class="bg-gray-50 text-gray-900 pb-20">
-    <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col bg-white shadow-lg">
-        
-        <!-- 頂部標題列 -->
-        <header class="bg-rose-600 text-white p-3.5 sticky top-0 z-50 shadow-md">
-            <h1 class="text-lg font-bold text-center">義大利 10 天旅行分帳</h1>
-            <p class="text-xs text-rose-100 text-center mt-0.5">2026.12.23 - 2027.01.03 | 4人同行</p>
-        </header>
-
-        <!-- 主要內容區 -->
-        <main class="flex-1 p-4 overflow-y-auto">
-            
-            <!-- Tab 1: 記帳/分帳頁面 -->
-            <div v-show="currentTab === 'expense'">
-                
-                <!-- 新增消費表單 -->
-                <div class="bg-gray-100 p-4 rounded-xl mb-4">
-                    <h2 class="text-base font-bold mb-3 text-gray-800">新增消費記錄</h2>
-                    <form @submit.prevent="addExpense" class="space-y-3">
-                        
-                        <!-- 消費日期 -->
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">消費日期</label>
-                            <div class="flex gap-1 overflow-x-auto pb-1">
-                                <button type="button" v-for="d in tripDates" :key="d"
-                                        @click="newExpense.date = d"
-                                        :class="newExpense.date === d ? 'bg-rose-600 text-white font-bold shadow' : 'bg-white text-gray-700 border'"
-                                        class="px-2.5 py-1.5 text-xs rounded-lg whitespace-nowrap transition flex-1">
-                                    {{ d }}
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- 消費類別 -->
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">消費類別</label>
-                            <select v-model="newExpense.category" class="w-full p-2.5 text-sm border rounded-xl bg-white">
-                                <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
-                            </select>
-                        </div>
-
-                        <!-- 項目名稱與備註 (選填) -->
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">項目名稱 / 備註 (選填)</label>
-                            <input v-model="newExpense.title" type="text" 
-                                   class="w-full p-2.5 text-sm border rounded-xl bg-white" 
-                                   :placeholder="getPlaceholder(newExpense.category)">
-                        </div>
-
-                        <div class="flex gap-2">
-                            <div class="flex-1">
-                                <label class="block text-xs font-medium text-gray-700 mb-1">金額</label>
-                                <input v-model.number="newExpense.amount" type="number" step="0.01" required class="w-full p-2.5 text-sm border rounded-xl bg-white" placeholder="0.00">
-                            </div>
-                            <div class="w-32">
-                                <label class="block text-xs font-medium text-gray-700 mb-1">幣別</label>
-                                <select v-model="newExpense.currency" class="w-full p-2.5 text-sm border rounded-xl bg-white">
-                                    <option value="EUR">歐元 (€)</option>
-                                    <option value="CNY">人民幣 (¥)</option>
-                                    <option value="TWD">台幣 ($)</option>
-                                    <option value="USD">美金 ($)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- 付款方式 -->
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">付款方式</label>
-                            <div class="grid grid-cols-5 gap-1.5">
-                                <button type="button" v-for="payer in payersList" :key="payer"
-                                        @click="newExpense.payer = payer"
-                                        :class="newExpense.payer === payer ? 'bg-rose-600 text-white font-bold shadow' : 'bg-white text-gray-700 border'"
-                                        class="py-2 text-xs rounded-xl transition">
-                                    {{ payer }}
-                                </button>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="w-full bg-rose-600 text-white font-bold p-2.5 rounded-xl text-sm shadow hover:bg-rose-700 transition">
-                            新增消費記錄
-                        </button>
-                    </form>
-                </div>
-
-                <!-- 消費列表 -->
-                <h3 class="text-base font-bold mb-2 text-gray-800">消費明細</h3>
-                <div v-if="expenses.length === 0" class="text-sm text-gray-500 text-center py-4 bg-white border rounded-xl mb-4">
-                    目前尚無消費記錄
-                </div>
-                <div v-else class="space-y-2 mb-4">
-                    <div v-for="(exp, index) in expenses" :key="index" class="bg-white border border-gray-200 p-3 rounded-xl flex justify-between items-center shadow-sm">
-                        <div>
-                            <div class="flex items-center gap-2 mb-0.5">
-                                <span class="text-xs bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-bold">{{ exp.date }}</span>
-                                <span class="text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-medium">{{ exp.category }}</span>
-                                <span v-if="exp.payer === '公基金'" class="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-bold">公基金支出</span>
-                                <p class="text-sm font-bold text-gray-800">{{ exp.title || exp.category }}</p>
-                            </div>
-                            <p class="text-xs text-gray-500">付費來源: <span class="font-medium text-gray-700">{{ exp.payer }}</span></p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-sm font-bold text-rose-600">
-                                {{ exp.currency === 'EUR' ? '歐元' : exp.currency === 'CNY' ? '人民幣' : exp.currency === 'TWD' ? '台幣' : '美金' }} 
-                                {{ exp.amount.toFixed(2) }}
-                            </p>
-                            <button @click="deleteExpense(index)" class="text-xs text-red-500 underline mt-1">刪除</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 公基金管理看板 -->
-                <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl shadow-sm">
-                    <h2 class="text-sm font-bold text-amber-900 mb-2 flex justify-between items-center">
-                        <span>💰 公基金管理看板</span>
-                        <span class="text-xs text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">獨立水庫</span>
-                    </h2>
-                    <div class="grid grid-cols-2 gap-3 mb-3">
-                        <div>
-                            <label class="block text-xs font-medium text-amber-800 mb-1">公基金總金額 (EUR)</label>
-                            <input v-model.number="fundConfig.initialTotal" type="number" step="1" class="w-full p-2 text-sm border border-amber-300 rounded-lg bg-white font-bold text-amber-900">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-amber-800 mb-1">已使用總額</label>
-                            <div class="p-2 text-sm font-bold text-rose-600 bg-white border border-amber-300 rounded-lg flex items-center">
-                                € {{ totalFundUsed.toFixed(2) }}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="bg-white p-2.5 rounded-lg border border-amber-200 flex justify-between items-center">
-                        <span class="text-xs font-medium text-gray-600">公基金剩餘現金:</span>
-                        <span class="text-base font-bold" :class="remainingFund >= 0 ? 'text-emerald-600' : 'text-red-600'">
-                            € {{ remainingFund.toFixed(2) }} <span class="text-xs font-normal text-gray-500">(約 NT$ {{ (remainingFund * rates.TWD).toFixed(0) }})</span>
-                        </span>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Tab 2: 結算頁面 -->
-            <div v-show="currentTab === 'settlement'">
-                <div class="bg-rose-50 p-3.5 rounded-xl mb-4">
-                    <h2 class="text-base font-bold text-rose-800 mb-1">結算與匯率換算</h2>
-                    <p class="text-xs text-gray-600">公基金獨立扣款結算，個人代墊款項獨立計算最優轉帳建議。</p>
-                </div>
-
-                <!-- 公基金結算摘要 -->
-                <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-xl shadow-sm mb-4">
-                    <h3 class="text-sm font-bold text-amber-900 mb-2">💰 公基金結餘與退還試算</h3>
-                    <div class="text-xs space-y-1.5 text-amber-900">
-                        <div class="flex justify-between">
-                            <span>公基金總額:</span>
-                            <span class="font-bold">€ {{ fundConfig.initialTotal.toFixed(2) }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>已使用總額:</span>
-                            <span class="font-bold text-rose-600">€ {{ totalFundUsed.toFixed(2) }}</span>
-                        </div>
-                        <div class="flex justify-between border-t border-amber-200 pt-1.5">
-                            <span>剩餘現金 (可均分退還):</span>
-                            <span class="font-bold text-emerald-700">€ {{ remainingFund.toFixed(2) }} (每人約 € {{ (remainingFund / users.length).toFixed(2) }})</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white border border-gray-200 p-3.5 rounded-xl shadow-sm mb-4">
-                    <h3 class="text-sm font-bold mb-2.5 text-gray-800">即時匯率設定 (基準 EUR)</h3>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div>
-                            <label class="block text-xs text-gray-500 mb-1">1 EUR = TWD</label>
-                            <input v-model.number="rates.TWD" type="number" class="w-full p-2 text-sm border rounded-lg bg-gray-50">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-500 mb-1">1 EUR = CNY</label>
-                            <input v-model.number="rates.CNY" type="number" step="0.01" class="w-full p-2 text-sm border rounded-lg bg-gray-50">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-500 mb-1">1 EUR = USD</label>
-                            <input v-model.number="rates.USD" type="number" step="0.01" class="w-full p-2 text-sm border rounded-lg bg-gray-50">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white border border-gray-200 p-3.5 rounded-xl shadow-sm">
-                    <h3 class="text-sm font-bold mb-2.5 text-gray-800">最優轉帳建議 (僅計個人代墊)</h3>
-                    <div v-if="settlements.length === 0" class="text-sm text-gray-500 text-center py-4">
-                        個人代墊帳目已結清或尚無代墊記錄
-                    </div>
-                    <div v-else class="space-y-2">
-                        <div v-for="(s, idx) in settlements" :key="idx" class="p-2.5 bg-gray-50 rounded-xl border text-sm font-medium flex justify-between items-center">
-                            <span><strong class="text-rose-600">{{ s.from }}</strong> 轉給 <strong class="text-rose-600">{{ s.to }}</strong></span>
-                            <span class="font-bold text-gray-800">NT$ {{ s.amount.toFixed(0) }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </main>
-
-        <!-- 底部導航列 -->
-        <nav class="bg-white border-t border-gray-200 flex justify-around py-2.5 fixed bottom-0 left-0 right-0 max-w-md mx-auto shadow-lg z-50">
-            <button @click="currentTab = 'expense'" :class="currentTab === 'expense' ? 'text-rose-600 font-bold' : 'text-gray-500'" class="flex flex-col items-center text-sm flex-1">
-                <span>💰 記帳明細</span>
-            </button>
-            <button @click="currentTab = 'settlement'" :class="currentTab === 'settlement' ? 'text-rose-600 font-bold' : 'text-gray-500'" class="flex flex-col items-center text-sm flex-1">
-                <span>⚖️ 結算對帳</span>
-            </button>
-        </nav>
-
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>東義大利10天｜公基金與分帳</h1>
+      <div class="fund-grid">
+        <div class="fund-box">
+          <div class="fund-label">公基金總金額（TWD）</div>
+          <div class="fund-value" id="fundTotalDisplay">0</div>
+        </div>
+        <div class="fund-box">
+          <div class="fund-label">公基金剩餘金額（TWD）</div>
+          <div class="fund-value fund-remaining positive" id="fundRemainingDisplay">0</div>
+        </div>
+      </div>
+      <div class="backup-bar">
+        <span id="backupStatusText">雲端備份（覆蓋第2列）：已就緒</span>
+        <div class="btn-group-inline">
+          <button type="button" class="btn-secondary" onclick="triggerManualBackup()">立即覆蓋備份</button>
+          <button type="button" class="btn-secondary" onclick="restoreFromCloud()">一鍵還原</button>
+        </div>
+      </div>
     </div>
 
-    <script>
-        const { createApp, ref, computed } = Vue;
+    <div class="tabs">
+      <button class="tab-btn active" id="tabLedgerBtn" onclick="switchTab('ledger')">記帳明細</button>
+      <button class="tab-btn" id="tabSettleBtn" onclick="switchTab('settle')">結算與設定</button>
+    </div>
 
-        createApp({
-            setup() {
-                const currentTab = ref('expense');
-                const users = ref(['成員A', '成員B', '成員C', '成員D']);
-                const payersList = ['公基金', '成員A', '成員B', '成員C', '成員D'];
-                
-                const tripDates = ['12/23', '12/24', '12/25', '12/26', '12/27', '12/28', '12/29', '12/30', '12/31', '01/01', '01/02', '01/03'];
-                
-                const categories = [
-                    '交通-飛機', '交通-火車', '交通-公車', '交通-租車',
-                    '早餐', '午餐', '晚餐', '其他餐食購買',
-                    '門票', '玩樂', '住宿', '其他'
-                ];
+    <!-- 分頁一：記帳明細 -->
+    <div id="ledgerView">
+      <div class="card">
+        <h2>新增一筆消費</h2>
+        <form id="expenseForm">
+          <div class="form-grid-2 form-row">
+            <div>
+              <label for="dateInput">日期</label>
+              <input type="date" id="dateInput" required />
+            </div>
+            <div>
+              <label for="categoryInput">消費類別</label>
+              <select id="categoryInput">
+                <option value="交通-飛機">交通-飛機</option>
+                <option value="交通-火車">交通-火車</option>
+                <option value="交通-公車">交通-公車</option>
+                <option value="交通-租車">交通-租車</option>
+                <option value="早餐">早餐</option>
+                <option value="午餐">午餐</option>
+                <option value="晚餐">晚餐</option>
+                <option value="其他餐食購買">其他餐食購買</option>
+                <option value="門票">門票</option>
+                <option value="玩樂">玩樂</option>
+                <option value="住宿">住宿</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+          </div>
 
-                const getPlaceholder = (cat) => {
-                    const hints = {
-                        '交通-飛機': '例如：航班編號、機場交通',
-                        '交通-火車': '例如：義大利國鐵 / 區間車票',
-                        '交通-公車': '例如：市區公車 / 地鐵票',
-                        '交通-租車': '例如：租車與加油費用',
-                        '早餐': '例如：飯店早餐 / 咖啡廳',
-                        '午餐': '例如：餐廳名稱或餐點',
-                        '晚餐': '例如：晚餐餐廳預訂',
-                        '其他餐食購買': '例如：超市購物、零食水',
-                        '門票': '例如：景點門票費用',
-                        '玩樂': '例如：導覽、體驗活動',
-                        '住宿': '例如：飯店尾款或住宿費',
-                        '其他': '例如：紀念品、雜支'
-                    };
-                    return hints[cat] || '請輸入詳細消費內容...';
-                };
+          <div class="form-grid-2 form-row">
+            <div>
+              <label for="currencyInput">幣別</label>
+              <select id="currencyInput">
+                <option value="EUR">EUR（歐元）</option>
+                <option value="TWD">TWD（台幣）</option>
+                <option value="CNY">CNY（人民幣）</option>
+                <option value="USD">USD（美金）</option>
+              </select>
+            </div>
+            <div>
+              <label for="amountInput">金額</label>
+              <input type="number" step="0.01" min="0.01" id="amountInput" placeholder="例如：45.5" required />
+            </div>
+          </div>
 
-                const fundConfig = ref({
-                    initialTotal: 1000
-                });
+          <div class="form-row">
+            <label>付款來源 / 墊付人（點選切換）</label>
+            <div class="members" id="payerBox"></div>
+          </div>
 
-                const rates = ref({
-                    EUR: 1,
-                    CNY: 7.8,
-                    TWD: 35.0,
-                    USD: 1.08
-                });
+          <div class="form-row">
+            <label>分攤成員（點選切換）</label>
+            <div class="members" id="splitMembersBox"></div>
+          </div>
 
-                // 已清空初始測試資料
-                const expenses = ref([]);
+          <div class="form-row">
+            <label for="noteInput">備註</label>
+            <input type="text" id="noteInput" placeholder="車次、餐廳、門票或說明" />
+          </div>
 
-                const newExpense = ref({
-                    date: '12/23',
-                    category: '晚餐',
-                    title: '',
-                    amount: '',
-                    currency: 'EUR',
-                    payer: '公基金'
-                });
+          <button type="submit" class="btn-primary">儲存這筆消費</button>
+        </form>
+      </div>
 
-                const addExpense = () => {
-                    if (!newExpense.value.amount) return;
-                    expenses.value.push({
-                        date: newExpense.value.date,
-                        category: newExpense.value.category,
-                        title: newExpense.value.title.trim(),
-                        amount: Number(newExpense.value.amount),
-                        currency: newExpense.value.currency,
-                        payer: newExpense.value.payer
-                    });
-                    newExpense.value.title = '';
-                    newExpense.value.amount = '';
-                };
+      <div class="card">
+        <h2>消費紀錄列表</h2>
+        <div id="expenseList" class="muted">尚無消費紀錄。</div>
+      </div>
+    </div>
 
-                const deleteExpense = (index) => {
-                    expenses.value.splice(index, 1);
-                };
+    <!-- 分頁二：結算與設定 -->
+    <div id="settleView" style="display:none;">
+      <div class="card">
+        <h2>個人墊付結算（最小化轉帳，單位 TWD）</h2>
+        <div id="settlementList" class="muted">目前無個人墊付需結算。</div>
+      </div>
 
-                const convertToTWD = (amount, currency) => {
-                    if (currency === 'EUR') return amount * rates.value.TWD;
-                    if (currency === 'CNY') return (amount / rates.value.CNY) * rates.value.TWD;
-                    if (currency === 'USD') return (amount / rates.value.USD) * rates.value.TWD;
-                    return amount;
-                };
+      <div class="card">
+        <h2>公基金、匯率與雲端同步（單列覆蓋模式）</h2>
+        <div class="form-row">
+          <label for="fundTotalInput">初始公基金總金額（TWD）</label>
+          <input type="number" step="1" min="0" id="fundTotalInput" />
+        </div>
+        <div class="form-grid-2 form-row">
+          <div>
+            <label for="rateEUR">1 EUR = ? TWD</label>
+            <input type="number" step="0.01" min="0.01" id="rateEUR" />
+          </div>
+          <div>
+            <label for="rateCNY">1 CNY = ? TWD</label>
+            <input type="number" step="0.01" min="0.01" id="rateCNY" />
+          </div>
+        </div>
+        <div class="form-grid-2 form-row">
+          <div>
+            <label for="rateUSD">1 USD = ? TWD</label>
+            <input type="number" step="0.01" min="0.01" id="rateUSD" />
+          </div>
+          <div>
+            <label>1 TWD = ? TWD</label>
+            <input type="text" value="1" disabled />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="backupUrlInput">Google Apps Script 網址（每次覆蓋第 2 列）</label>
+          <input type="url" id="backupUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <button type="button" class="btn-primary" onclick="saveSettings()">更新設定</button>
+        <button type="button" class="btn-outline-full" onclick="restoreFromCloud()">一鍵從雲端試算表還原最新備份</button>
+      </div>
+    </div>
+  </div>
 
-                const convertToEUR = (amount, currency) => {
-                    if (currency === 'EUR') return amount;
-                    if (currency === 'CNY') return amount / rates.value.CNY;
-                    if (currency === 'USD') return amount / rates.value.USD;
-                    if (currency === 'TWD') return amount / rates.value.TWD;
-                    return amount;
-                };
+  <script>
+    const STORAGE_KEY = "italy_split_app_v2";
+    const DEVICE_ID_KEY = "italy_split_device_id";
+    const LAST_BACKUP_KEY = "italy_split_last_backup";
+    const DEFAULT_BACKUP_URL = "https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec";
+    const MEMBERS = ["David", "Amber"];
+    const PAYERS = ["公基金", ...MEMBERS];
+    const SIXTY_MINUTES_MS = 60 * 60 * 1000;
 
-                const totalFundUsed = computed(() => {
-                    let total = 0;
-                    expenses.value.forEach(exp => {
-                        if (exp.payer === '公基金') {
-                            total += convertToEUR(exp.amount, exp.currency);
-                        }
-                    });
-                    return total;
-                });
+    let state = {
+      fundTotalTWD: 40000,
+      rates: { EUR: 35.0, CNY: 4.5, USD: 32.0, TWD: 1 },
+      backupUrl: DEFAULT_BACKUP_URL,
+      expenses: []
+    };
 
-                const remainingFund = computed(() => {
-                    return fundConfig.value.initialTotal - totalFundUsed.value;
-                });
+    let selectedPayer = "公基金";
+    let selectedSplitMembers = [...MEMBERS];
 
-                const settlements = computed(() => {
-                    let balances = {};
-                    users.value.forEach(u => balances[u] = 0);
-                    let totalPersonalSpent = 0;
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("dev_" + Date.now());
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    }
 
-                    expenses.value.forEach(exp => {
-                        if (exp.payer !== '公基金') {
-                            let amountInTWD = convertToTWD(exp.amount, exp.currency);
-                            balances[exp.payer] += amountInTWD;
-                            totalPersonalSpent += amountInTWD;
-                        }
-                    });
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            fundTotalTWD: Number(parsed.fundTotalTWD ?? 40000),
+            rates: { EUR: 35.0, CNY: 4.5, USD: 32.0, TWD: 1, ...(parsed.rates || {}) },
+            backupUrl: (typeof parsed.backupUrl === "string" && parsed.backupUrl.trim())
+              ? parsed.backupUrl.trim()
+              : DEFAULT_BACKUP_URL,
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+          };
+        }
+      } catch (e) {
+        console.error("讀取 localStorage 失敗：", e);
+      }
+    }
 
-                    let perPerson = totalPersonalSpent / users.value.length;
-                    let netBalances = {};
-                    users.value.forEach(u => {
-                        netBalances[u] = balances[u] - perPerson;
-                    });
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
 
-                    let debtors = [];
-                    let creditors = [];
+    function toTWD(amount, currency) {
+      const rate = state.rates[currency] || 1;
+      return Number(amount) * rate;
+    }
 
-                    users.value.forEach(u => {
-                        let diff = netBalances[u];
-                        if (diff < -0.01) debtors.push({ name: u, amount: -diff });
-                        if (diff > 0.01) creditors.push({ name: u, amount: diff });
-                    });
+    function switchTab(tab) {
+      document.getElementById("ledgerView").style.display = tab === "ledger" ? "block" : "none";
+      document.getElementById("settleView").style.display = tab === "settle" ? "block" : "none";
+      document.getElementById("tabLedgerBtn").classList.toggle("active", tab === "ledger");
+      document.getElementById("tabSettleBtn").classList.toggle("active", tab === "settle");
+      render();
+    }
 
-                    let result = [];
-                    let i = 0, j = 0;
-                    while (i < debtors.length && j < creditors.length) {
-                        let d = debtors[i];
-                        let c = creditors[j];
-                        let amt = Math.min(d.amount, c.amount);
+    function renderPayerChips() {
+      const box = document.getElementById("payerBox");
+      box.innerHTML = "";
+      PAYERS.forEach(p => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "member-chip" + (selectedPayer === p ? " selected" : "");
+        btn.textContent = p;
+        btn.onclick = () => {
+          selectedPayer = p;
+          renderPayerChips();
+        };
+        box.appendChild(btn);
+      });
+    }
 
-                        result.push({ from: d.name, to: c.name, amount: amt });
-
-                        d.amount -= amt;
-                        c.amount -= amt;
-
-                        if (d.amount < 0.01) i++;
-                        if (c.amount < 0.01) j++;
-                    }
-                    return result;
-                });
-
-                return {
-                    currentTab,
-                    users,
-                    payersList,
-                    tripDates,
-                    categories,
-                    getPlaceholder,
-                    fundConfig,
-                    rates,
-                    expenses,
-                    newExpense,
-                    addExpense,
-                    deleteExpense,
-                    totalFundUsed,
-                    remainingFund,
-                    settlements
-                };
+    function renderSplitMemberChips() {
+      const box = document.getElementById("splitMembersBox");
+      box.innerHTML = "";
+      MEMBERS.forEach(m => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "member-chip" + (selectedSplitMembers.includes(m) ? " selected" : "");
+        btn.textContent = m;
+        btn.onclick = () => {
+          if (selectedSplitMembers.includes(m)) {
+            if (selectedSplitMembers.length > 1) {
+              selectedSplitMembers = selectedSplitMembers.filter(x => x !== m);
             }
-        }).mount('#app');
-    </script>
-</body>
-</html>
+          } else {
+            selectedSplitMembers.push(m);
+          }
+          renderSplitMemberChips();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function calculateMinimalTransfers(balances) {
+      const debtors = [];
+      const creditors = [];
+      Object.entries(balances).forEach(([person, bal]) => {
+        const rounded = Math.round(bal);
+        if (rounded < 0) debtors.push({ person, amount: -rounded });
+        else if (rounded > 0) creditors.push({ person, amount: rounded });
+      });
+
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        if (pay > 0) {
+          transfers.push(`${debtors[i].person} 應轉給 ${creditors[j].person} 約 NT$ ${pay.toLocaleString()}`);
+        }
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount === 0) i++;
+        if (creditors[j].amount === 0) j++;
+      }
+      return transfers;
+    }
+
+    function updateBackupStatusText(customMessage) {
+      const el = document.getElementById("backupStatusText");
+      if (customMessage) {
+        el.textContent = customMessage;
+        return;
+      }
+      if (!state.backupUrl) {
+        el.textContent = "雲端備份（覆蓋第2列）：尚未設定網址";
+        return;
+      }
+      const lastIso = localStorage.getItem(LAST_BACKUP_KEY);
+      if (!lastIso) {
+        el.textContent = "雲端備份（覆蓋第2列）：每60分鐘";
+        return;
+      }
+      const timeStr = new Date(lastIso).toLocaleTimeString("zh-H
