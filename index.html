@@ -2,257 +2,149 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>東義大利10天｜旅途記帳與公基金分帳</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>義大利 10 天旅行分帳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --primary: #be123c;
-      --primary-soft: #fff1f2;
-      --amber-soft: #fffbeb;
-      --amber-border: #fcd34d;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --success: #047857;
-      --danger: #b91c1c;
-    }
-    * { box-sizing: border-box; }
     body {
-      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 48px;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
     }
-    .app {
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    .header {
-      background: var(--primary);
-      color: #fff;
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 4px 12px rgba(190, 18, 60, 0.18);
-      margin-bottom: 14px;
-    }
-    .header h1 {
-      margin: 0 0 12px;
-      font-size: 1.15rem;
-    }
-    .fund-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .fund-box {
-      background: var(--amber-soft);
-      border: 1px solid var(--amber-border);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 12px;
-    }
-    .fund-label {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .fund-value {
-      font-size: 1.08rem;
-      font-weight: 700;
-    }
-    .fund-remaining.positive { color: var(--success); }
-    .fund-remaining.negative { color: var(--danger); }
-    .backup-bar {
-      margin-top: 10px;
-      font-size: 0.78rem;
-      color: #ffe4e6;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn-group-inline {
-      display: flex;
-      gap: 6px;
-    }
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .tab-btn {
-      padding: 10px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-    .card {
-      background: var(--card);
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-      margin-bottom: 14px;
-    }
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 1rem;
-    }
-    .form-row {
-      margin-bottom: 10px;
-    }
-    .form-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    input, select {
-      width: 100%;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 0.95rem;
-      background: #fff;
-    }
-    .members {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .member-chip {
-      padding: 7px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #fff;
-      font-size: 0.88rem;
-      cursor: pointer;
-    }
-    .member-chip.selected {
-      background: var(--primary-soft);
-      border-color: var(--primary);
-      color: var(--primary);
-      font-weight: 600;
-    }
-    .btn-primary {
-      width: 100%;
-      padding: 11px;
-      border: none;
-      border-radius: 12px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-secondary {
-      padding: 7px 10px;
-      border: 1px solid rgba(255,255,255,0.45);
-      border-radius: 10px;
-      background: rgba(255,255,255,0.16);
-      color: #fff;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-outline-full {
-      width: 100%;
-      margin-top: 8px;
-      padding: 10px;
-      border: 1px solid var(--primary);
-      border-radius: 12px;
-      background: var(--primary-soft);
-      color: var(--primary);
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-danger-sm {
-      border: none;
-      background: #fee2e2;
-      color: var(--danger);
-      border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .expense-item {
-      border-bottom: 1px solid var(--border);
-      padding: 10px 0;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .expense-item:last-child { border-bottom: none; }
-    .expense-meta { font-size: 0.8rem; color: var(--muted); }
-    .settlement-item {
-      padding: 10px 12px;
-      background: var(--primary-soft);
-      border-radius: 10px;
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-    .muted { color: var(--muted); font-size: 0.88rem; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body>
-  <div class="app">
-    <div class="header">
-      <h1>東義大利10天｜公基金與分帳</h1>
-      <div class="fund-grid">
-        <div class="fund-box">
-          <div class="fund-label">公基金總金額（TWD）</div>
-          <div class="fund-value" id="fundTotalDisplay">0</div>
+<body class="bg-slate-50 text-slate-800">
+  <div id="app" class="min-h-screen flex flex-col max-w-md mx-auto bg-white shadow-xl relative pb-24">
+    <!-- 玫瑰紅頂部標題列 -->
+    <header class="bg-rose-700 text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-md">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-extrabold tracking-wide">義大利 10 天旅行分帳</h1>
+          <p class="text-xs text-rose-100 mt-0.5">2026.12.23 - 2027.01.03 | 4人同行</p>
         </div>
-        <div class="fund-box">
-          <div class="fund-label">公基金剩餘金額（TWD）</div>
-          <div class="fund-value fund-remaining positive" id="fundRemainingDisplay">0</div>
-        </div>
+        <button
+          @click="restoreFromCloud(true)"
+          :disabled="isSyncing"
+          class="text-xs bg-rose-800/80 hover:bg-rose-900 active:scale-95 border border-rose-400/40 text-white px-3 py-1.5 rounded-full font-semibold transition"
+        >
+          {{ isSyncing ? '同步中...' : '雲端還原' }}
+        </button>
       </div>
-      <div class="backup-bar">
-        <span id="backupStatusText">雲端同步（覆蓋第2列）：已就緒</span>
-        <div class="btn-group-inline">
-          <button type="button" class="btn-secondary" onclick="triggerManualBackup()">立即覆蓋備份</button>
-          <button type="button" class="btn-secondary" onclick="restoreFromCloud(true)">從雲端還原最新備份</button>
-        </div>
+      <div v-if="syncStatusText" class="mt-2 text-[11px] text-rose-100/95 bg-rose-900/35 px-2.5 py-1 rounded-lg">
+        {{ syncStatusText }}
       </div>
-    </div>
+    </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" id="tabLedgerBtn" onclick="switchTab('ledger')">記帳明細</button>
-      <button class="tab-btn" id="tabSettleBtn" onclick="switchTab('settle')">結算與設定</button>
-    </div>
+    <!-- 主內容區 -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+      <!-- 分頁 1：記帳明細 -->
+      <div v-if="currentTab === 'ledger'" class="space-y-4">
+        <!-- 新增消費記錄卡片 -->
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <span>📝</span><span>新增消費記錄</span>
+          </h2>
 
-    <div id="ledgerView">
-      <div class="card">
-        <h2>新增一筆消費</h2>
-        <form id="expenseForm">
-          <div class="form-grid-2 form-row">
+          <!-- 消費日期膠囊按鈕列 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5">消費日期</label>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <button
+                v-for="d in tripDates"
+                :key="d"
+                type="button"
+                @click="form.date = d"
+                :class="[
+                  'px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition border',
+                  form.date === d
+                    ? 'bg-rose-700 text-white border-rose-700 shadow-sm'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-rose-50'
+                ]"
+              >
+                {{ d }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 消費類別 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">消費類別</label>
+            <select
+              v-model="form.category"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+            >
+              <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
+          </div>
+
+          <!-- 項目名稱 / 備註 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">項目名稱 / 備註 (選填)</label>
+            <input
+              v-model="form.title"
+              type="text"
+              :placeholder="getPlaceholder(form.category)"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+            />
+          </div>
+
+          <!-- 金額與幣別 -->
+          <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label for="dateInput">日期</label>
-              <input type="text" id="dateInput" value="12/23" required />
+              <label class="block text-xs font-semibold text-slate-500 mb-1">金額</label>
+              <input
+                v-model.number="form.amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
             </div>
             <div>
-              <label for="categoryInput">消費類別</label>
-              <select id="categoryInput">
-                <option value="交通-飛機">交通-飛機</option>
-                <option value="交通-火車">交通-火車</option>
-                <option value="交通-公車">交通-公車</
+              <label class="block text-xs font-semibold text-slate-500 mb-1">幣別</label>
+              <select
+                v-model="form.currency"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+              >
+                <option value="EUR">歐元 (€)</option>
+                <option value="TWD">台幣 (NT$)</option>
+                <option value="USD">美金 ($)</option>
+                <option value="CNY">人民幣 (¥)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 付款方式 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5">付款方式</label>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button
+                v-for="payer in payers"
+                :key="payer"
+                type="button"
+                @click="form.payer = payer"
+                :class="[
+                  'py-2 px-1 rounded-xl text-xs font-bold border transition text-center',
+                  form.payer === payer
+                    ? 'bg-rose-700 text-white border-rose-700 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50'
+                ]"
+              >
+                {{ payer }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 分攤成員 -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5">分攤成員</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button
+                v-for="m in members"
+                :key="m"
+                type="button"
+                @click="toggleSplitMember(m
