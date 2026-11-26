@@ -187,7 +187,7 @@
             <div class="pt-2 pb-2 text-center">
                 <button type="button" @click="restoreFromCloud()"
                         class="w-full py-2.5 px-4 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-xl text-xs font-medium shadow-sm transition">
-                    ☁️ 從雲端還原最新備份（已啟用實時雲端備份）
+                    ☁️ 從雲端還原最新備份（新增與刪除皆實時同步雲端）
                 </button>
             </div>
 
@@ -211,7 +211,7 @@
         const STORAGE_KEY = 'italy_trip_app_state_v1';
         const LAST_BACKUP_KEY = 'italy_trip_last_backup_v1';
         const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
-        const REALTIME_DEBOUNCE_MS = 1500;
+        const REALTIME_DEBOUNCE_MS = 1200;
 
         createApp({
             setup() {
@@ -269,6 +269,16 @@
                 let isHydrating = false;
                 let backupTimer = null;
 
+                const buildPayload = () => ({
+                    deviceId: 'italy_trip_mobile_web',
+                    data: {
+                        fundConfig: fundConfig.value,
+                        fundTotalTWD: Number(fundConfig.value.initialTotal || 0) * Number(rates.value.TWD || 35),
+                        rates: rates.value,
+                        expenses: expenses.value
+                    }
+                });
+
                 const saveLocalState = () => {
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -294,23 +304,31 @@
                     }
                 };
 
-                // 實際送出到 Google Apps Script 覆蓋寫入
-                const pushToCloud = async () => {
+                // 覆蓋寫入雲端 Google Sheet 第 2 列（新增與刪除皆走此函式覆蓋最新狀態）
+                const pushToCloud = async (useBeacon = false) => {
                     if (!BACKUP_URL) return;
-                    const payload = {
-                        deviceId: 'italy_trip_web_app',
-                        data: {
-                            fundConfig: fundConfig.value,
-                            fundTotalTWD: Number(fundConfig.value.initialTotal || 0) * Number(rates.value.TWD || 35),
-                            rates: rates.value,
-                            expenses: expenses.value
+                    if (backupTimer) {
+                        clearTimeout(backupTimer);
+                        backupTimer = null;
+                    }
+                    const bodyStr = JSON.stringify(buildPayload());
+
+                    if (useBeacon && navigator.sendBeacon) {
+                        try {
+                            const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
+                            navigator.sendBeacon(BACKUP_URL, blob);
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                            return;
+                        } catch (e) {
+                            console.warn('sendBeacon 失敗，改用 fetch:', e);
                         }
-                    };
+                    }
+
                     try {
                         const res = await fetch(BACKUP_URL, {
                             method: 'POST',
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                            body: JSON.stringify(payload)
+                            body: bodyStr
                         });
                         if (res.ok) {
                             localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
@@ -320,12 +338,11 @@
                     }
                 };
 
-                // 防抖排程：每次資料變動後延遲 1.5 秒自動備份
                 const scheduleRealtimeBackup = () => {
                     if (isHydrating) return;
                     if (backupTimer) clearTimeout(backupTimer);
                     backupTimer = setTimeout(() => {
-                        pushToCloud();
+                        pushToCloud(false);
                     }, REALTIME_DEBOUNCE_MS);
                 };
 
@@ -375,13 +392,14 @@
                     newExpense.value.title = '';
                     newExpense.value.amount = '';
                     saveLocalState();
-                    pushToCloud();
+                    pushToCloud(false);
                 };
 
+                // 刪除消費後同步覆蓋雲端，使雲端也一併刪除該筆紀錄
                 const deleteExpense = (index) => {
                     expenses.value.splice(index, 1);
                     saveLocalState();
-                    pushToCloud();
+                    pushToCloud(false);
                 };
 
                 const totalFundUsed = computed(() => {
@@ -467,6 +485,12 @@
                     isHydrating = true;
                     loadLocalState();
                     setTimeout(() => { isHydrating = false; }, 100);
+
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'hidden' && !isHydrating) {
+                            pushToCloud(true);
+                        }
+                    });
                 });
 
                 return {
