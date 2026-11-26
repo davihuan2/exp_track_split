@@ -21,7 +21,7 @@
         <!-- 頂部標題列 -->
         <header class="bg-rose-600 text-white p-3.5 sticky top-0 z-50 shadow-md">
             <h1 class="text-lg font-bold text-center">義大利 10 天旅行分帳</h1>
-            <p class="text-xs text-rose-100 text-center mt-0.5">2026.12.23 - 2027.01.03 | 4人同行・多人雲端同步</p>
+            <p class="text-xs text-rose-100 text-center mt-0.5">2026.12.23 - 2027.01.03 | 4人同行</p>
         </header>
 
         <!-- 主要內容區 -->
@@ -32,13 +32,7 @@
                 
                 <!-- 新增消費表單 -->
                 <div class="bg-gray-100 p-4 rounded-xl mb-4">
-                    <div class="flex justify-between items-center mb-3">
-                        <h2 class="text-base font-bold text-gray-800">新增消費記錄</h2>
-                        <button type="button" @click="syncFromCloudSilent(true)"
-                                class="text-xs bg-white border border-gray-300 text-gray-700 px-2.5 py-1 rounded-lg shadow-sm hover:bg-gray-50">
-                            🔄 立即同步雲端
-                        </button>
-                    </div>
+                    <h2 class="text-base font-bold mb-3 text-gray-800">新增消費記錄</h2>
                     <form @submit.prevent="addExpense" class="space-y-3">
                         
                         <!-- 消費日期 (按鈕點擊選擇) -->
@@ -98,19 +92,19 @@
                             </div>
                         </div>
 
-                        <button type="submit" :disabled="isSyncingAction" class="w-full bg-rose-600 text-white font-bold p-3 rounded-xl text-sm shadow hover:bg-rose-700 transition disabled:opacity-60">
-                            {{ isSyncingAction ? '同步中...' : '新增消費記錄' }}
+                        <button type="submit" class="w-full bg-rose-600 text-white font-bold p-3 rounded-xl text-sm shadow hover:bg-rose-700 transition">
+                            新增消費記錄
                         </button>
                     </form>
                 </div>
 
                 <!-- 消費明細 -->
-                <h3 class="text-base font-bold mb-2 text-gray-800">消費明細 ({{ expenses.length }})</h3>
+                <h3 class="text-base font-bold mb-2 text-gray-800">消費明細</h3>
                 <div v-if="expenses.length === 0" class="text-sm text-gray-500 text-center py-4 bg-white border rounded-xl mb-4">
                     目前尚無消費記錄
                 </div>
                 <div v-else class="space-y-2 mb-4">
-                    <div v-for="exp in expenses" :key="exp.id" class="bg-white border border-gray-200 p-3 rounded-xl flex justify-between items-center shadow-sm">
+                    <div v-for="(exp, index) in expenses" :key="index" class="bg-white border border-gray-200 p-3 rounded-xl flex justify-between items-center shadow-sm">
                         <div>
                             <div class="flex items-center gap-2 mb-0.5 flex-wrap">
                                 <span class="text-xs bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-bold">{{ exp.date }}</span>
@@ -122,7 +116,7 @@
                         </div>
                         <div class="text-right">
                             <p class="text-sm font-bold text-rose-600">{{ exp.currency }} {{ Number(exp.amount).toFixed(2) }}</p>
-                            <button @click="deleteExpense(exp.id)" class="text-xs text-red-500 underline mt-1">刪除</button>
+                            <button @click="deleteExpense(index)" class="text-xs text-red-500 underline mt-1">刪除</button>
                         </div>
                     </div>
                 </div>
@@ -193,7 +187,7 @@
             <div class="pt-2 pb-2 text-center">
                 <button type="button" @click="restoreFromCloud(true)"
                         class="w-full py-2.5 px-4 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-xl text-xs font-medium shadow-sm transition">
-                    ☁️ 從雲端還原最新備份（支援多人同步增減）
+                    ☁️ 從雲端還原最新備份（開啟網頁自動接續雲端）
                 </button>
             </div>
 
@@ -212,13 +206,12 @@
     </div>
 
     <script>
-        const { createApp, ref, computed, watch, onMounted, onUnmounted } = Vue;
+        const { createApp, ref, computed, watch, onMounted } = Vue;
 
         const STORAGE_KEY = 'italy_trip_app_state_v1';
         const LAST_BACKUP_KEY = 'italy_trip_last_backup_v1';
         const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
         const REALTIME_DEBOUNCE_MS = 1200;
-        const POLL_INTERVAL_MS = 15000;
 
         createApp({
             setup() {
@@ -263,7 +256,6 @@
                 });
 
                 const expenses = ref([]);
-                const isSyncingAction = ref(false);
 
                 const newExpense = ref({
                     date: '12/23',
@@ -276,25 +268,9 @@
 
                 let isHydrating = false;
                 let backupTimer = null;
-                let pollTimer = null;
-
-                const generateId = () => `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-                const normalizeExpenses = (list) => {
-                    if (!Array.isArray(list)) return [];
-                    return list.map(item => ({
-                        id: item.id || generateId(),
-                        date: item.date || '12/23',
-                        category: item.category || '其他',
-                        title: item.title || '',
-                        amount: Number(item.amount || 0),
-                        currency: item.currency || 'EUR',
-                        payer: item.payer || '公基金'
-                    }));
-                };
 
                 const buildPayload = () => ({
-                    deviceId: 'italy_trip_multi_user_web',
+                    deviceId: 'italy_trip_mobile_web',
                     data: {
                         fundConfig: fundConfig.value,
                         fundTotalTWD: Number(fundConfig.value.initialTotal || 0) * Number(rates.value.TWD || 35),
@@ -322,7 +298,7 @@
                         const parsed = JSON.parse(raw);
                         if (parsed.fundConfig) fundConfig.value = { ...fundConfig.value, ...parsed.fundConfig };
                         if (parsed.rates) rates.value = { ...rates.value, ...parsed.rates };
-                        if (Array.isArray(parsed.expenses)) expenses.value = normalizeExpenses(parsed.expenses);
+                        if (Array.isArray(parsed.expenses)) expenses.value = parsed.expenses;
                     } catch (e) {
                         console.error('讀取本地資料失敗:', e);
                     }
@@ -338,7 +314,7 @@
                         rates.value = { ...rates.value, ...result.data.rates };
                     }
                     if (Array.isArray(result.data.expenses)) {
-                        expenses.value = normalizeExpenses(result.data.expenses);
+                        expenses.value = result.data.expenses;
                     }
                     saveLocalState();
                     if (result.backupTime) {
@@ -346,20 +322,6 @@
                     }
                     setTimeout(() => { isHydrating = false; }, 150);
                     return true;
-                };
-
-                const fetchLatestCloudSnapshot = async () => {
-                    if (!BACKUP_URL) return null;
-                    try {
-                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                        const result = await res.json();
-                        if (result && result.ok && result.data) {
-                            return result.data;
-                        }
-                    } catch (err) {
-                        console.warn('讀取雲端最新快照失敗:', err);
-                    }
-                    return null;
                 };
 
                 const pushToCloud = async (useBeacon = false) => {
@@ -403,21 +365,19 @@
                     }, REALTIME_DEBOUNCE_MS);
                 };
 
-                const syncFromCloudSilent = async (showToast = false) => {
-                    if (!BACKUP_URL || isSyncingAction.value) return;
+                // 開機或重新回到前景時靜默下載雲端最新備份接續使用
+                const syncFromCloudSilent = async () => {
+                    if (!BACKUP_URL) return;
                     try {
                         const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
                         const result = await res.json();
-                        const updated = applyCloudData(result);
-                        if (showToast) {
-                            alert(updated ? '已同步雲端最新資料！' : '雲端尚無新資料，維持目前畫面。');
-                        }
+                        applyCloudData(result);
                     } catch (err) {
                         console.warn('背景同步雲端備份失敗，保留本地快取:', err);
-                        if (showToast) alert('同步失敗，請稍後再試。');
                     }
                 };
 
+                // 手動點擊底部還原按鈕
                 const restoreFromCloud = async (askConfirm = true) => {
                     if (askConfirm && !confirm('確定要從雲端還原最新備份？目前裝置上的資料將會被覆蓋。')) return;
                     try {
@@ -436,76 +396,26 @@
                     }
                 };
 
-                // 多人協作新增：先拉取雲端最新清單合併，再加入新紀錄並寫回
-                const addExpense = async () => {
-                    if (!newExpense.value.amount || isSyncingAction.value) return;
-                    isSyncingAction.value = true;
-                    try {
-                        const itemToAdd = {
-                            id: generateId(),
-                            date: newExpense.value.date,
-                            category: newExpense.value.category,
-                            title: newExpense.value.title.trim(),
-                            amount: Number(newExpense.value.amount),
-                            currency: newExpense.value.currency,
-                            payer: newExpense.value.payer
-                        };
-
-                        const cloudData = await fetchLatestCloudSnapshot();
-                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
-                            ? normalizeExpenses(cloudData.expenses)
-                            : normalizeExpenses(expenses.value);
-
-                        if (!baseList.some(item => item.id === itemToAdd.id)) {
-                            baseList.push(itemToAdd);
-                        }
-
-                        isHydrating = true;
-                        if (cloudData && cloudData.fundConfig) {
-                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
-                        }
-                        if (cloudData && cloudData.rates) {
-                            rates.value = { ...rates.value, ...cloudData.rates };
-                        }
-                        expenses.value = baseList;
-                        newExpense.value.title = '';
-                        newExpense.value.amount = '';
-                        saveLocalState();
-                        setTimeout(() => { isHydrating = false; }, 120);
-
-                        await pushToCloud(false);
-                    } finally {
-                        isSyncingAction.value = false;
-                    }
+                const addExpense = () => {
+                    if (!newExpense.value.amount) return;
+                    expenses.value.push({
+                        date: newExpense.value.date,
+                        category: newExpense.value.category,
+                        title: newExpense.value.title.trim(),
+                        amount: Number(newExpense.value.amount),
+                        currency: newExpense.value.currency,
+                        payer: newExpense.value.payer
+                    });
+                    newExpense.value.title = '';
+                    newExpense.value.amount = '';
+                    saveLocalState();
+                    pushToCloud(false);
                 };
 
-                // 多人協作刪除：先拉取雲端最新清單，依唯一 id 移除指定紀錄後寫回
-                const deleteExpense = async (targetId) => {
-                    if (isSyncingAction.value) return;
-                    isSyncingAction.value = true;
-                    try {
-                        const cloudData = await fetchLatestCloudSnapshot();
-                        const baseList = (cloudData && Array.isArray(cloudData.expenses))
-                            ? normalizeExpenses(cloudData.expenses)
-                            : normalizeExpenses(expenses.value);
-
-                        const filteredList = baseList.filter(item => item.id !== targetId);
-
-                        isHydrating = true;
-                        if (cloudData && cloudData.fundConfig) {
-                            fundConfig.value = { ...fundConfig.value, ...cloudData.fundConfig };
-                        }
-                        if (cloudData && cloudData.rates) {
-                            rates.value = { ...rates.value, ...cloudData.rates };
-                        }
-                        expenses.value = filteredList;
-                        saveLocalState();
-                        setTimeout(() => { isHydrating = false; }, 120);
-
-                        await pushToCloud(false);
-                    } finally {
-                        isSyncingAction.value = false;
-                    }
+                const deleteExpense = (index) => {
+                    expenses.value.splice(index, 1);
+                    saveLocalState();
+                    pushToCloud(false);
                 };
 
                 const totalFundUsed = computed(() => {
@@ -587,31 +497,21 @@
                     scheduleRealtimeBackup();
                 }, { deep: true });
 
-                const handleVisibilityChange = () => {
-                    if (document.visibilityState === 'hidden' && !isHydrating) {
-                        pushToCloud(true);
-                    } else if (document.visibilityState === 'visible' && !isHydrating) {
-                        syncFromCloudSilent(false);
-                    }
-                };
-
                 onMounted(() => {
                     isHydrating = true;
                     loadLocalState();
                     setTimeout(() => { isHydrating = false; }, 100);
 
-                    syncFromCloudSilent(false);
-                    document.addEventListener('visibilitychange', handleVisibilityChange);
-                    pollTimer = setInterval(() => {
-                        if (document.visibilityState === 'visible' && !isHydrating) {
-                            syncFromCloudSilent(false);
-                        }
-                    }, POLL_INTERVAL_MS);
-                });
+                    // 網頁開啟時自動從雲端拉取最新備份接續使用
+                    syncFromCloudSilent();
 
-                onUnmounted(() => {
-                    document.removeEventListener('visibilitychange', handleVisibilityChange);
-                    if (pollTimer) clearInterval(pollTimer);
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'hidden' && !isHydrating) {
+                            pushToCloud(true);
+                        } else if (document.visibilityState === 'visible' && !isHydrating) {
+                            syncFromCloudSilent();
+                        }
+                    });
                 });
 
                 return {
@@ -624,10 +524,8 @@
                     fundConfig,
                     rates,
                     expenses,
-                    isSyncingAction,
                     newExpense,
                     restoreFromCloud,
-                    syncFromCloudSilent,
                     addExpense,
                     deleteExpense,
                     totalFundUsed,
