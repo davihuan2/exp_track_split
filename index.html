@@ -98,10 +98,16 @@
             </div>
           </div>
 
-          <!-- 付款方式 -->
+          <!-- 付款方式（公基金 + 成員A/B/C/D） -->
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1.5">付款方式</label>
             <div id="payerChips" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+
+          <!-- 分攤成員（成員A/B/C/D） -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">分攤成員</label>
+            <div id="splitMemberChips" class="grid grid-cols-4 gap-1.5"></div>
           </div>
 
           <!-- 新增消費記錄按鈕 -->
@@ -232,6 +238,58 @@
   <script>
     (function () {
       const DEFAULT_BACKUP_URL = "https://script.google.com/macros/s/AKfycbyNgPc952NwqpazKlxcok91TYvtCpWE0Ib2gwAnRQvLeAS6idCymu6ZZ8hXflzY4-O6yA/exec";
-      const STORAGE_KEY = "italy_10d_split_vanilla_final_v1";
+      const STORAGE_KEY = "italy_10d_split_vanilla_abcd_v1";
       const DEVICE_ID = "italy_trip_multi_user_web";
       const REALTIME_DEBOUNCE_MS = 1200;
+
+      const TRIP_DATES = [
+        "12/23", "12/24", "12/25", "12/26", "12/27",
+        "12/28", "12/29", "12/30", "12/31", "01/01",
+        "01/02", "01/03"
+      ];
+
+      const CATEGORIES = [
+        "晚餐", "早餐", "午餐", "其他餐食購買",
+        "門票", "交通-火車", "交通-飛機", "交通-公車",
+        "交通-租車", "玩樂", "住宿", "其他"
+      ];
+
+      const MEMBERS = ["成員A", "成員B", "成員C", "成員D"];
+      const PAYERS = ["公基金", ...MEMBERS];
+
+      const PLACEHOLDERS = {
+        "晚餐": "例如：晚餐餐廳預訂",
+        "早餐": "例如：飯店早餐或咖啡可頌",
+        "午餐": "例如：披薩或義式麵店",
+        "其他餐食購買": "例如：超市飲料、水果或點心",
+        "門票": "例如：博物館或教堂門票",
+        "交通-火車": "例如：威尼斯往波隆那火車票",
+        "交通-飛機": "例如：機票或行李加購",
+        "交通-公車": "例如：市區公車或機場接駁",
+        "交通-租車": "例如：租車費或加油",
+        "玩樂": "例如：導覽或體驗行程",
+        "住宿": "例如：民宿或飯店尾款",
+        "其他": "例如：備註說明"
+      };
+
+      const state = {
+        currentTab: "ledger",
+        isSyncing: false,
+        backupUrl: DEFAULT_BACKUP_URL,
+        fundConfig: { initialTotal: 1000 },
+        rates: { EUR: 1, TWD: 35, USD: 1.08, CNY: 7.8 },
+        expenses: [],
+        form: {
+          date: "12/23",
+          category: "晚餐",
+          title: "",
+          amount: "",
+          currency: "EUR",
+          payer: "公基金",
+          splitWith: [...MEMBERS]
+        }
+      };
+
+      let backupTimer = null;
+
+      function setSyncStatus(text) {
