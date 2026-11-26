@@ -187,7 +187,7 @@
             <div class="pt-2 pb-2 text-center">
                 <button type="button" @click="restoreFromCloud()"
                         class="w-full py-2.5 px-4 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-xl text-xs font-medium shadow-sm transition">
-                    ☁️ 從雲端還原最新備份（每 60 分鐘背景自動備份）
+                    ☁️ 從雲端還原最新備份（已啟用實時雲端備份）
                 </button>
             </div>
 
@@ -211,7 +211,7 @@
         const STORAGE_KEY = 'italy_trip_app_state_v1';
         const LAST_BACKUP_KEY = 'italy_trip_last_backup_v1';
         const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
-        const SIXTY_MINUTES_MS = 60 * 60 * 1000;
+        const REALTIME_DEBOUNCE_MS = 1500;
 
         createApp({
             setup() {
@@ -266,6 +266,9 @@
                     payer: '公基金'
                 });
 
+                let isHydrating = false;
+                let backupTimer = null;
+
                 const saveLocalState = () => {
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -291,8 +294,8 @@
                     }
                 };
 
-                // 背景自動備份（每 60 分鐘覆蓋最新一筆）
-                const backgroundBackup = async () => {
+                // 實際送出到 Google Apps Script 覆蓋寫入
+                const pushToCloud = async () => {
                     if (!BACKUP_URL) return;
                     const payload = {
                         deviceId: 'italy_trip_web_app',
@@ -313,8 +316,17 @@
                             localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
                         }
                     } catch (err) {
-                        console.error('背景雲端備份失敗:', err);
+                        console.error('實時雲端備份失敗:', err);
                     }
+                };
+
+                // 防抖排程：每次資料變動後延遲 1.5 秒自動備份
+                const scheduleRealtimeBackup = () => {
+                    if (isHydrating) return;
+                    if (backupTimer) clearTimeout(backupTimer);
+                    backupTimer = setTimeout(() => {
+                        pushToCloud();
+                    }, REALTIME_DEBOUNCE_MS);
                 };
 
                 // 最下方還原按鈕觸發
@@ -327,6 +339,7 @@
                             alert(result.message || '查無雲端備份資料');
                             return;
                         }
+                        isHydrating = true;
                         if (result.data.fundConfig) {
                             fundConfig.value = { ...fundConfig.value, ...result.data.fundConfig };
                         }
@@ -340,8 +353,10 @@
                         if (result.backupTime) {
                             localStorage.setItem(LAST_BACKUP_KEY, result.backupTime);
                         }
+                        setTimeout(() => { isHydrating = false; }, 100);
                         alert('已從雲端還原最新備份！');
                     } catch (err) {
+                        isHydrating = false;
                         console.error('雲端還原失敗:', err);
                         alert('雲端還原失敗，請稍後再試。');
                     }
@@ -360,11 +375,13 @@
                     newExpense.value.title = '';
                     newExpense.value.amount = '';
                     saveLocalState();
+                    pushToCloud();
                 };
 
                 const deleteExpense = (index) => {
                     expenses.value.splice(index, 1);
                     saveLocalState();
+                    pushToCloud();
                 };
 
                 const totalFundUsed = computed(() => {
@@ -441,25 +458,15 @@
                     return result;
                 });
 
-                watch([fundConfig, rates, expenses], saveLocalState, { deep: true });
+                watch([fundConfig, rates, expenses], () => {
+                    saveLocalState();
+                    scheduleRealtimeBackup();
+                }, { deep: true });
 
                 onMounted(() => {
+                    isHydrating = true;
                     loadLocalState();
-
-                    // 每 60 分鐘於背景自動備份一次
-                    setInterval(() => {
-                        backgroundBackup();
-                    }, SIXTY_MINUTES_MS);
-
-                    // 回到頁面時若超過 60 分鐘未備份，於背景補做一次
-                    document.addEventListener('visibilitychange', () => {
-                        if (document.visibilityState === 'visible') {
-                            const last = Date.parse(localStorage.getItem(LAST_BACKUP_KEY) || '0');
-                            if (Date.now() - last >= SIXTY_MINUTES_MS) {
-                                backgroundBackup();
-                            }
-                        }
-                    });
+                    setTimeout(() => { isHydrating = false; }, 100);
                 });
 
                 return {
