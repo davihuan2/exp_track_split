@@ -1,1 +1,1 @@
-# 旅行記帳與分帳app
+# expense_tracking_splitting
