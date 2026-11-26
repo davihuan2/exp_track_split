@@ -304,7 +304,6 @@
                     }
                 };
 
-                // 覆蓋寫入雲端 Google Sheet 第 2 列（新增與刪除皆走此函式覆蓋最新狀態）
                 const pushToCloud = async (useBeacon = false) => {
                     if (!BACKUP_URL) return;
                     if (backupTimer) {
@@ -325,29 +324,16 @@
                     }
 
                     try {
-                        const res = await fetch(BACKUP_URL, {
+                        await fetch(BACKUP_URL, {
                             method: 'POST',
+                            mode: 'no-cors',
                             keepalive: true,
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: bodyStr
                         });
-                        if (res.ok) {
-                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
-                        }
+                        localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
                     } catch (err) {
-                        // 遇到跨網域重新導向或嚴格 CORS 時，改以 no-cors 補送一次確保資料寫入第 2 列
-                        try {
-                            await fetch(BACKUP_URL, {
-                                method: 'POST',
-                                mode: 'no-cors',
-                                keepalive: true,
-                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                                body: bodyStr
-                            });
-                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
-                        } catch (fallbackErr) {
-                            console.error('實時雲端備份失敗:', fallbackErr);
-                        }
+                        console.error('實時雲端備份失敗:', err);
                     }
                 };
 
@@ -359,7 +345,6 @@
                     }, REALTIME_DEBOUNCE_MS);
                 };
 
-                // 最下方還原按鈕觸發
                 const restoreFromCloud = async () => {
                     if (!confirm('確定要從雲端還原最新備份？目前裝置上的資料將會被覆蓋。')) return;
                     try {
@@ -408,7 +393,6 @@
                     pushToCloud(false);
                 };
 
-                // 刪除消費後同步覆蓋雲端，使雲端也一併刪除該筆紀錄
                 const deleteExpense = (index) => {
                     expenses.value.splice(index, 1);
                     saveLocalState();
