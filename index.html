@@ -193,7 +193,7 @@
             <div class="pt-2 pb-2 text-center">
                 <button type="button" @click="restoreFromCloud(true)"
                         class="w-full py-2.5 px-4 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-xl text-xs font-medium shadow-sm transition">
-                    ☁️ 從雲端還原最新備份（支援多人同步增減）
+                    ☁️ 從雲端還原最新備份（支援 fetch 與 JSONP 自動備援）
                 </button>
             </div>
 
@@ -219,6 +219,7 @@
         const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyk6f97_gHGBNwk5UNov1YzaLpw88BnA2K2tcfJOuV_9ZvldGF5uVYwv1_i-FMEiNmbWA/exec';
         const REALTIME_DEBOUNCE_MS = 1200;
         const POLL_INTERVAL_MS = 15000;
+        const JSONP_TIMEOUT_MS = 8000;
 
         createApp({
             setup() {
@@ -348,11 +349,69 @@
                     return true;
                 };
 
-                const fetchLatestCloudSnapshot = async () => {
+                // JSONP 讀取函式（當 fetch 失敗時自動備援）
+                const requestViaJsonp = (urlWithParams) => {
+                    return new Promise((resolve, reject) => {
+                        const cbName = `jsonp_cb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+                        const script = document.createElement('script');
+                        let settled = false;
+
+                        const cleanup = () => {
+                            if (script.parentNode) script.parentNode.removeChild(script);
+                            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                        };
+
+                        const timer = setTimeout(() => {
+                            if (!settled) {
+                                settled = true;
+                                cleanup();
+                                reject(new Error('JSONP 逾時'));
+                            }
+                        }, JSONP_TIMEOUT_MS);
+
+                        window[cbName] = (payload) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                cleanup();
+                                resolve(payload);
+                            }
+                        };
+
+                        script.onerror = () => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                cleanup();
+                                reject(new Error('JSONP 腳本載入失敗'));
+                            }
+                        };
+
+                        const sep = urlWithParams.includes('?') ? '&' : '?';
+                        script.src = `${urlWithParams}${sep}callback=${cbName}`;
+                        document.body.appendChild(script);
+                    });
+                };
+
+                // 先用 fetch 讀取，失敗自動改用 JSONP
+                const fetchCloudResponse = async (extraQuery = '') => {
                     if (!BACKUP_URL) return null;
+                    const baseUrl = `${BACKUP_URL}?t=${Date.now()}${extraQuery ? `&${extraQuery}` : ''}`;
                     try {
-                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                        const result = await res.json();
+                        const res = await fetch(baseUrl, { cache: 'no-store' });
+                        if (!res.ok) {
+                            throw new Error(`HTTP ${res.status}`);
+                        }
+                        return await res.json();
+                    } catch (fetchErr) {
+                        console.warn('fetch 讀取失敗，自動改用 JSONP 備援:', fetchErr);
+                        return await requestViaJsonp(baseUrl);
+                    }
+                };
+
+                const fetchLatestCloudSnapshot = async () => {
+                    try {
+                        const result = await fetchCloudResponse();
                         if (result && result.ok && result.data) {
                             return result.data;
                         }
@@ -362,20 +421,24 @@
                     return null;
                 };
 
+                // 上傳函式：fetch (no-cors) 為主，失敗自動改用 sendBeacon 或 JSONP 備援
                 const pushToCloud = async (useBeacon = false) => {
                     if (!BACKUP_URL) return;
                     if (backupTimer) {
                         clearTimeout(backupTimer);
                         backupTimer = null;
                     }
-                    const bodyStr = JSON.stringify(buildPayload());
+                    const payloadObj = buildPayload();
+                    const bodyStr = JSON.stringify(payloadObj);
 
                     if (useBeacon && navigator.sendBeacon) {
                         try {
                             const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
-                            navigator.sendBeacon(BACKUP_URL, blob);
-                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
-                            return;
+                            const ok = navigator.sendBeacon(BACKUP_URL, blob);
+                            if (ok) {
+                                localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                                return;
+                            }
                         } catch (e) {
                             console.warn('sendBeacon 失敗，改用 fetch:', e);
                         }
@@ -391,7 +454,27 @@
                         });
                         localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
                     } catch (err) {
-                        console.error('實時雲端備份失敗:', err);
+                        console.warn('fetch 上傳失敗，改用備援通道:', err);
+                        let sent = false;
+                        if (navigator.sendBeacon) {
+                            try {
+                                const blob = new Blob([bodyStr], { type: 'text/plain;charset=utf-8' });
+                                sent = navigator.sendBeacon(BACKUP_URL, blob);
+                            } catch (beaconErr) {
+                                console.warn('備援 sendBeacon 失敗:', beaconErr);
+                            }
+                        }
+                        if (!sent && bodyStr.length < 3500) {
+                            try {
+                                await requestViaJsonp(`${BACKUP_URL}?mode=save&payload=${encodeURIComponent(bodyStr)}`);
+                                sent = true;
+                            } catch (jsonpErr) {
+                                console.error('JSONP 上傳備援也失敗:', jsonpErr);
+                            }
+                        }
+                        if (sent) {
+                            localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+                        }
                     }
                 };
 
@@ -406,25 +489,23 @@
                 const syncFromCloudSilent = async (showToast = false) => {
                     if (!BACKUP_URL || isSyncingAction.value) return;
                     try {
-                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                        const result = await res.json();
+                        const result = await fetchCloudResponse();
                         const updated = applyCloudData(result);
                         if (showToast) {
-                            alert(updated ? '已同步雲端最新資料！' : '雲端尚無新資料，維持目前畫面。');
+                            alert(updated ? '已同步雲端最新資料！' : (result && result.message) || '雲端尚無新資料，維持目前畫面。');
                         }
                     } catch (err) {
                         console.warn('背景同步雲端備份失敗，保留本地快取:', err);
-                        if (showToast) alert('同步失敗，請稍後再試。');
+                        if (showToast) alert(`同步失敗：${err.message || '請稍後再試'}`);
                     }
                 };
 
                 const restoreFromCloud = async (askConfirm = true) => {
                     if (askConfirm && !confirm('確定要從雲端還原最新備份？目前裝置上的資料將會被覆蓋。')) return;
                     try {
-                        const res = await fetch(`${BACKUP_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                        const result = await res.json();
-                        if (!result.ok || !result.data) {
-                            alert(result.message || '查無雲端備份資料');
+                        const result = await fetchCloudResponse();
+                        if (!result || !result.ok || !result.data) {
+                            alert((result && result.message) || '查無雲端備份資料');
                             return;
                         }
                         applyCloudData(result);
@@ -432,11 +513,10 @@
                     } catch (err) {
                         isHydrating = false;
                         console.error('雲端還原失敗:', err);
-                        if (askConfirm) alert('雲端還原失敗，請稍後再試。');
+                        if (askConfirm) alert(`雲端還原失敗：${err.message || '請稍後再試'}`);
                     }
                 };
 
-                // 多人協作新增：先拉取雲端最新清單合併，再加入新紀錄並寫回
                 const addExpense = async () => {
                     if (!newExpense.value.amount || isSyncingAction.value) return;
                     isSyncingAction.value = true;
@@ -479,7 +559,6 @@
                     }
                 };
 
-                // 多人協作刪除：先拉取雲端最新清單，依唯一 id 移除指定紀錄後寫回
                 const deleteExpense = async (targetId) => {
                     if (isSyncingAction.value) return;
                     isSyncingAction.value = true;
